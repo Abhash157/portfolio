@@ -29,3 +29,6 @@ dist/
 *.swp
 *.swo
 *~
+
+# Local assistant instructions
+CLAUDE.md
