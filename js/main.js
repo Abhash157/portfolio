@@ -2,6 +2,7 @@ import { Hologram } from './hologram.js';
 import { initTerminal } from './terminal.js';
 import { initLive } from './live.js';
 import { initBoard } from './board.js';
+import { composeUrls } from './mail.js';
 
 const THEMES = {
     ice: ['#6fd6ff', '#ffb547'],
@@ -209,15 +210,31 @@ copyButton.addEventListener('click', async () => {
     setTimeout(() => { copyButton.textContent = 'Copy'; }, 1800);
 });
 
-document.getElementById('contactForm').addEventListener('submit', (e) => {
+const contactForm = document.getElementById('contactForm');
+// Phones nearly always have an email app, so it becomes the main button there
+if (matchMedia('(pointer: coarse)').matches) {
+    const app = contactForm.querySelector('[value="app"]');
+    const gmail = contactForm.querySelector('[value="gmail"]');
+    gmail.before(app);
+    app.className = 'btn btn-solid';
+    gmail.className = 'btn btn-line';
+}
+
+contactForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    // No backend, so the visitor's own email app sends the message
-    const data = new FormData(e.target);
-    const subject = encodeURIComponent(`Portfolio message from ${data.get('name')}`);
-    const body = encodeURIComponent(`${data.get('message')}\n\nReply to: ${data.get('email')}`);
-    location.href = `mailto:${EMAIL}?subject=${subject}&body=${body}`;
-    document.getElementById('formNote').textContent =
-        `Your email app should open with the message ready. If it doesn't, write to ${EMAIL}.`;
+    // No backend, so the visitor sends it from their own email
+    const data = new FormData(contactForm);
+    const urls = composeUrls(EMAIL, `Portfolio message from ${data.get('name')}`,
+        `${data.get('message')}\n\nReply to: ${data.get('email')}`);
+    const way = e.submitter?.value || 'gmail';
+    const note = document.getElementById('formNote');
+    if (way === 'app') {
+        location.href = urls.app;
+        note.textContent = `If nothing opened, there is no email app set up here. Use Gmail or Outlook, or write to ${EMAIL}.`;
+    } else {
+        window.open(urls[way], '_blank', 'noopener');
+        note.textContent = 'Your message is ready in a new tab. Press send there.';
+    }
 });
 
 /* ---------- Swipe left or right to change section ---------- */

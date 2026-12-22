@@ -174,7 +174,11 @@
                     <label>Name <input type="text" name="name" autocomplete="name" required></label>
                     <label>Email <input type="email" name="email" autocomplete="email" required></label>
                     <label class="wide">Message <textarea name="message" rows="4" required></textarea></label>
-                    <button type="submit" class="btn btn-solid">Open in email app</button>
+                    <div class="send">
+                        <button type="submit" class="btn btn-solid" value="gmail">Open in Gmail</button>
+                        <button type="submit" class="btn btn-line" value="outlook">Outlook</button>
+                        <button type="submit" class="btn btn-line" value="app">Email app</button>
+                    </div>
                     <p class="form-note" id="formNote" role="status"></p>
                 </form>
             </div>

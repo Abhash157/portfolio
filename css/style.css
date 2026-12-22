@@ -488,7 +488,10 @@ main, footer { position: relative; z-index: 2; transition: opacity 0.4s; }
     padding: 28px;
 }
 #contactForm label { display: grid; gap: 6px; font-size: 0.9rem; color: var(--slate); }
-#contactForm .wide, #contactForm .btn, .form-note { grid-column: 1 / -1; }
+#contactForm .wide, #contactForm .send, .form-note { grid-column: 1 / -1; }
+.send { display: flex; flex-wrap: wrap; gap: 12px; }
+.send .btn { white-space: nowrap; }
+.send .btn-solid { flex: 1; }
 #contactForm input, #contactForm textarea {
     width: 100%;
     padding: 11px 12px;
