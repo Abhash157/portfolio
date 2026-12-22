@@ -1,147 +1,44 @@
-class GitHubService {
-    constructor() {
-        this.cache = {
-            contributions: null,
-            lastFetched: 0,
-            cacheDuration: 3600000 // 1 hour cache
-        };
-    }
+const USER = 'Abhash157';
+const CONTRIBUTIONS_URL = `https://vercel-server-henna.vercel.app/api/github-contributions?username=${USER}`;
+const HOUR = 3600000;
 
-    async getContributions() {
-        const now = Date.now();
-        
-        // Return cached data if still valid
-        if (this.cache.contributions && (now - this.cache.lastFetched) < this.cache.cacheDuration) {
-            return this.cache.contributions;
-        }
+// Cached in the visitor's browser so reloads don't use up GitHub's rate limit
+async function cached(key, load) {
+    try {
+        const hit = JSON.parse(localStorage.getItem(key));
+        if (hit && Date.now() - hit.at < HOUR) return hit.value;
+    } catch { /* storage blocked or corrupt: fetch again */ }
 
-        try {
-            const response = await fetch('https://vercel-server-henna.vercel.app/api/github-contributions?username=Abhash157');
-            
-            if (!response.ok) {
-                throw new Error(`Failed to fetch contributions: ${response.statusText}`);
-            }
-            
-            const result = await response.json();
-            const calendar = result.data.user.contributionsCollection.contributionCalendar;
-            const weeks = calendar.weeks;
-            this.total = calendar.totalContributions;
-            
-            // Cache the response
-            this.cache.contributions = weeks;
-            this.cache.lastFetched = now;
-            
-            return weeks;
-        } catch (error) {
-            console.error('GitHub API Error:', error);
-            throw error;
-        }
-    }
-
-    renderGraph(weeks, container) {
-        if (!weeks || !weeks.length) return;
-
-        // Clear previous graph
-        container.innerHTML = '';
-        
-        // Create graph container
-        const graph = document.createElement('div');
-        graph.className = 'github-graph';
-        graph.style.display = 'flex';
-        graph.style.gap = '4px';
-        graph.style.marginTop = '10px';
-        graph.style.flexWrap = 'wrap';
-        graph.style.width = '100%';
-
-        // Get last 90 days of contributions
-        const today = new Date();
-        const startDate = new Date();
-        startDate.setDate(today.getDate() - 90);
-        
-        // Flatten all contribution days
-        let allDays = [];
-        weeks.forEach(week => {
-            week.contributionDays.forEach(day => {
-                const dayDate = new Date(day.date);
-                if (dayDate >= startDate) {
-                    allDays.push(day);
-                }
-            });
-        });
-
-        // Group by week
-        const weeksToShow = [];
-        let currentWeek = [];
-        let currentWeekDay = -1;
-        
-        allDays.forEach(day => {
-            const dayOfWeek = new Date(day.date).getUTCDay();
-            
-            // Start new week if needed
-            if (dayOfWeek <= currentWeekDay) {
-                weeksToShow.push([...currentWeek]);
-                currentWeek = [];
-            }
-            
-            currentWeek.push(day);
-            currentWeekDay = dayOfWeek;
-        });
-        
-        if (currentWeek.length > 0) {
-            weeksToShow.push(currentWeek);
-        }
-
-        // Render graph
-        weeksToShow.forEach(week => {
-            const weekContainer = document.createElement('div');
-            weekContainer.style.display = 'flex';
-            weekContainer.style.flexDirection = 'column';
-            weekContainer.style.gap = '4px';
-            
-            week.forEach(day => {
-                const dayElement = document.createElement('div');
-                const count = day.contributionCount;
-                
-                // Determine color based on contribution count
-                let color = '#161b22';
-                if (count > 0) color = '#0e4429';
-                if (count > 3) color = '#006d32';
-                if (count > 7) color = '#26a641';
-                if (count > 15) color = '#39d353';
-                
-                dayElement.style.width = '12px';
-                dayElement.style.height = '12px';
-                dayElement.style.backgroundColor = color;
-                dayElement.style.borderRadius = '2px';
-                dayElement.style.position = 'relative';
-                
-                // Add tooltip
-                dayElement.title = `${count} contribution${count !== 1 ? 's' : ''} on ${new Date(day.date).toLocaleDateString()}`;
-                
-                weekContainer.appendChild(dayElement);
-            });
-            
-            graph.appendChild(weekContainer);
-        });
-        
-        // Add legend
-        const legend = document.createElement('div');
-        legend.style.display = 'flex';
-        legend.style.justifyContent = 'space-between';
-        legend.style.width = '100%';
-        legend.style.marginTop = '8px';
-        legend.style.fontSize = '10px';
-        legend.style.color = '#8b949e';
-        
-        const todayStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const startDateStr = startDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        
-        legend.textContent = `${this.total} contributions in the last year • Graph: ${startDateStr} - ${todayStr}`;
-        
-        container.appendChild(graph);
-        container.appendChild(legend);
-    }
+    const value = await load();
+    try {
+        localStorage.setItem(key, JSON.stringify({ at: Date.now(), value }));
+    } catch { /* storage full or blocked */ }
+    return value;
 }
 
-// Export the class instead of an instance
-export default GitHubService;
+async function json(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${response.status} from ${new URL(url).host}`);
+    return response.json();
+}
+
+export const getRepos = () => cached('limbu:repos', async () => {
+    const repos = await json(`https://api.github.com/users/${USER}/repos?per_page=100&sort=pushed`);
+    return repos.map(({ name, html_url, description, language, fork, pushed_at }) =>
+        ({ name, url: html_url, description, language, fork, pushed: pushed_at }));
+});
+
+export const getContributions = () => cached('limbu:contributions', async () => {
+    const result = await json(CONTRIBUTIONS_URL);
+    const calendar = result?.data?.user?.contributionsCollection?.contributionCalendar;
+    if (!calendar) throw new Error('No contribution calendar in the response');
+    return calendar;
+});
+
+export function timeAgo(date) {
+    const days = Math.floor((Date.now() - new Date(date)) / 86400000);
+    const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+    if (days < 31) return format.format(-days, 'day');
+    if (days < 365) return format.format(-Math.floor(days / 30.4), 'month');
+    return format.format(-Math.floor(days / 365), 'year');
+}

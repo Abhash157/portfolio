@@ -1,640 +1,301 @@
-// require('dotenv').config();
+import { Hologram } from './hologram.js';
+import { initTerminal } from './terminal.js';
+import { initLive } from './live.js';
+import { initBoard } from './board.js';
 
-// Welcome message - using String.raw to preserve all formatting
-const welcomeMessage = String.raw`
-_ ------ _ _ --__-- __- -  ____----- _ - _ 
-| | ---- (_) - |- \/- |-- | __ ) - | | | |
-| | ---- | | - | |\/| |-- | ._ \ - | | | |
-| |___-- | |-_-| |- | |-- | |_) | -|_| | |
-|_____|--|_|_- |_|- | |-_-|____/ -- \___/ 
+const THEMES = {
+    ice: ['#6fd6ff', '#ffb547'],
+    gold: ['#ffc861', '#ff6a3d'],
+    emerald: ['#5dffc2', '#e4ff6a'],
+    crimson: ['#ff6b81', '#ffd27a'],
+};
+const EMAIL = 'abhashlimbu@gmail.com';
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const portrait = matchMedia('(max-aspect-ratio: 19/20)');
+const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
-Welcome to the L.I.M.B.U. Terminal Interface
-Type 'help' to see available commands
-`;
+const sections = [...document.querySelectorAll('.stage')];
+const links = [...document.querySelectorAll('.topbar nav a')];
+const skills = [...document.querySelectorAll('.skill')];
+const reticle = document.getElementById('reticle');
+const caption = document.getElementById('caption');
+const progress = document.getElementById('progress');
 
-// Initialize terminal when DOM is loaded
-document.addEventListener('DOMContentLoaded', async function() {
-    // Load GitHub service dynamically
-    let GitHubService;
-    let githubService;
-    try {
-        const module = await import('./githubService.js');
-        GitHubService = module.default;
-        githubService = new GitHubService();
-    } catch (error) {
-        console.error('Failed to load GitHub service:', error);
-        // Create a mock service if loading fails
-        githubService = {
-            getContributions: async () => {
-                console.warn('GitHub service not available');
-                return [];
-            },
-            renderGraph: () => {}
-        };
-    }
-    // Terminal elements
-    const terminal = document.getElementById('terminal');
-    const terminalHeader = document.querySelector('.terminal-header');
-    const terminalToggle = document.getElementById('terminalToggle');
-    
-    // Drag state
-    let isDragging = false;
-    let offsetX, offsetY;
-    let startX, startY;
-    let startLeft, startTop;
+skills.forEach((skill) => skill.style.setProperty('--level', skill.dataset.level));
 
-    // Toggle terminal visibility
-    function toggleTerminal() {
-        terminal.classList.toggle('hidden');
-        // If showing, bring to front
-        if (!terminal.classList.contains('hidden')) {
-            terminal.style.zIndex = '1000';
-            terminalToggle.style.zIndex = '1001';
-        }
-    }
+const hologram = new Hologram(document.getElementById('holo'), {
+    levels: skills.map((skill) => Number(skill.dataset.level)),
+    reducedMotion,
+});
+if (!hologram.ok) document.body.classList.add('no-webgl');
 
+/* ---------- Scroll choreography ---------- */
 
-    // Toggle terminal on button click
-    terminalToggle.addEventListener('click', (e) => {
-        e.stopPropagation();
-        toggleTerminal();
-    });
+let forcedShape = null; // set by the terminal, released on scroll or close
 
-    // Start dragging
-    terminalHeader.addEventListener('mousedown', (e) => {
-        // Don't start dragging if clicking on buttons
-        if (e.target.classList.contains('terminal-btn') || 
-            e.target.parentElement.classList.contains('terminal-buttons')) {
-            return;
-        }
-        
-        isDragging = true;
-        const rect = terminal.getBoundingClientRect();
-        offsetX = e.clientX - rect.left;
-        offsetY = e.clientY - rect.top;
-        startX = e.clientX;
-        startY = e.clientY;
-        startLeft = parseFloat(terminal.style.left) || (window.innerWidth - terminal.offsetWidth) / 2;
-        startTop = parseFloat(terminal.style.top) || 50;
-        
-        // Bring to front when dragging starts
-        terminal.style.zIndex = '1002';
-        terminalToggle.style.zIndex = '1001';
-        
-        e.preventDefault();
-    });
+function endProjection() {
+    forcedShape = null;
+    document.body.classList.remove('projecting');
+}
 
-    // Stop dragging
-    document.addEventListener('mouseup', (e) => {
-        if (!isDragging) return;
-        
-        isDragging = false;
-        
-        // If it was just a click, don't update position
-        if (Math.abs(e.clientX - startX) < 5 && Math.abs(e.clientY - startY) < 5) {
-            return;
-        }
-    });
-
-    // Move terminal while dragging
-    document.addEventListener('mousemove', (e) => {
-        if (!isDragging) return;
-        
-        const x = e.clientX - offsetX;
-        const y = e.clientY - offsetY;
-        
-        // Update terminal position
-        terminal.style.left = `${x}px`;
-        terminal.style.top = `${y}px`;
-        terminal.style.transform = 'none'; // Remove centering transform
-    });
-
-    // Prevent text selection while dragging
-    document.addEventListener('selectstart', (e) => {
-        if (isDragging) {
-            e.preventDefault();
-        }
-    });
-
-    // Close terminal when clicking outside
-    document.addEventListener('click', (e) => {
-        if (!terminal.contains(e.target) && e.target !== terminalToggle) {
-            terminal.classList.add('hidden');
-        }
-    });
-
-    // DOM Elements
-    // DOM Elements
-    const terminalBody = document.getElementById('terminal-body');
-    const commandLine = document.querySelector('.command-line');
-    const commandText = document.getElementById('command-text');
-    const githubGraphBox = document.getElementById('github-graph-box');
-    const cursor = document.getElementById('cursor');
-    
-    // Terminal state
-    let commandHistory = [];
-    let githubGraphContainer = null;
-    
-    // Initialize GitHub graph
-    function initGitHubGraph() {
-        if (!githubGraphContainer) {
-            githubGraphContainer = document.createElement('div');
-            githubGraphContainer.className = 'github-graph-container';
-            githubGraphContainer.style.padding = '10px';
-            githubGraphContainer.style.borderTop = '1px solid rgba(0, 255, 255, 0.1)';
-            githubGraphContainer.style.marginTop = '10px';
-            githubGraphBox.appendChild(githubGraphContainer);
-            
-            // Load initial graph
-            updateGitHubGraph();
-            
-            // Update graph every hour
-            setInterval(updateGitHubGraph, 3600000);
-        }
-    }
-    
-    // Update GitHub graph
-    async function updateGitHubGraph() {
-        if (!githubGraphContainer) return;
-        
-        try {
-            const loading = document.createElement('div');
-            loading.textContent = 'Loading GitHub contributions...';
-            githubGraphContainer.innerHTML = '';
-            githubGraphContainer.appendChild(loading);
-            
-            const weeks = await githubService.getContributions();
-            githubGraphContainer.innerHTML = '';
-            githubService.renderGraph(weeks, githubGraphContainer);
-        } catch (error) {
-            console.error('Failed to update GitHub graph:', error);
-            githubGraphContainer.innerHTML = '<div style="color: #ff6b6b;">Failed to load GitHub contributions</div>';
-        }
-    }
-    let historyIndex = -1;
-    let currentCommand = '';
-    let isProcessing = false;
-    
-    // JARVIS responses
-    const responses = {
-        help: `
-Available commands:
-  about     - Learn more about me
-  skills    - View my technical skills
-  projects  - See my featured projects
-  contact   - Get in touch with me
-  github    - Show recent GitHub activity
-  clear     - Clear the terminal
-  date      - Show current date and time
-  theme     - Change terminal theme
-  help      - Show this help message
-        `,
-        about: `
-L.I.M.B.U. v2.5 
-
-I am an advanced AI assistant designed to showcase the portfolio of my creator. 
-My primary functions include providing information about skills, projects, 
-and facilitating communication with potential collaborators.
-
-Type 'skills' to view technical capabilities or 'projects' to see recent work.
-        `,
-        skills: `
-TECHNICAL PROFICIENCIES:
-
-• Frontend: HTML5, CSS3, JavaScript (ES6+), React, Vue.js
-• Backend: Node.js, Python, Express, Django, RESTful APIs
-• Databases: MongoDB, PostgreSQL, Firebase
-• Tools: Git, Docker, AWS, Webpack, Babel
-• Design: UI/UX, Responsive Design, Figma, Adobe XD
-
-For more details, please visit the skills section below.
-        `,
-        projects: `
-FEATURED PROJECTS:
-
-1. Chess - A modular web-based chess application
-   • AI opponent powered by Stockfish
-   • Online and local multiplayer
-   • github.com/Abhash157/ChessWeb
-
-Scroll down to view project details and links.
-        `,
-        contact: `
-CONTACT INFORMATION:
-
-Email: abhashlimbu@gmail.com
-GitHub: github.com/Abhash157
-LinkedIn: linkedin.com/in/abhash-limbu-a33872281
-
-For business inquiries or collaboration opportunities, 
-please use the contact form below.
-        `,
-        date: () => {
-            const now = new Date();
-            return `Current date and time: ${now.toLocaleString()}`;
-        },
-        theme: (args) => {
-            const theme = args[0];
-            const themes = {
-                'default': { bg: 'rgba(0, 10, 20, 0.95)', border: 'rgba(0, 255, 255, 0.2)' },
-                'matrix': { bg: 'rgba(0, 30, 0, 0.95)', border: 'rgba(0, 255, 0, 0.3)' },
-                'neon': { bg: 'rgba(30, 0, 30, 0.95)', border: 'rgba(255, 0, 255, 0.3)' },
-                'ocean': { bg: 'rgba(0, 20, 40, 0.95)', border: 'rgba(0, 200, 255, 0.3)' }
-            };
-            
-            if (theme && themes[theme]) {
-                const terminal = document.querySelector('.terminal');
-                terminal.style.background = themes[theme].bg;
-                terminal.style.borderColor = themes[theme].border;
-                return `Theme changed to: ${theme}`;
-            } else {
-                return `Available themes: ${Object.keys(themes).join(', ')}`;
-            }
-        },
-        clear: '',
-        github: async () => {
-            try {
-                // Update the graph
-                await updateGitHubGraph();
-                
-                // Get additional stats
-                const response = await fetch('https://api.github.com/users/Abhash157/events/public');
-                const data = await response.json();
-                
-                if (!response.ok) {
-                    throw new Error(data.message || 'Failed to fetch GitHub data');
-                }
-                
-                // Process events
-                const pushEvents = data.filter(event => event.type === 'PushEvent');
-                const lastPush = pushEvents[0];
-                const repoActivity = {};
-                
-                // Count pushes per repo (the events API no longer lists commits)
-                pushEvents.forEach(event => {
-                    const repo = event.repo.name;
-                    repoActivity[repo] = (repoActivity[repo] || 0) + 1;
-                });
-                
-                // Sort repos by push count
-                const sortedRepos = Object.entries(repoActivity)
-                    .sort((a, b) => b[1] - a[1])
-                    .slice(0, 5); // Top 5 most active repos
-                
-                // Format last activity time
-                const lastActivity = lastPush ? new Date(lastPush.created_at) : null;
-                const timeAgo = lastActivity ? 
-                    `${Math.floor((new Date() - lastActivity) / (1000 * 60 * 60 * 24))} days ago` : 
-                    'No recent activity';
-                
-                // Build response
-                let responseText = `GitHub Activity for Abhash157\n`;
-                responseText += `Last Push: ${timeAgo}\n\n`;
-                
-                if (sortedRepos.length > 0) {
-                    responseText += `Most Active Repositories:\n`;
-                    sortedRepos.forEach(([repo, count]) => {
-                        responseText += `- ${repo}: ${count} push${count !== 1 ? 'es' : ''}\n`;
-                    });
-                } else {
-                    responseText += 'No recent repository activity found.';
-                }
-                
-                return responseText;
-            } catch (error) {
-                console.error('GitHub command error:', error);
-                return `Error fetching GitHub data: ${error.message}`;
-            }
-        }
+// Where the hologram sits for each shape: [x, y] in clip space, and its size
+function placement(stage) {
+    const aspect = innerWidth / innerHeight;
+    if (portrait.matches) return { x: 0, y: 0.5, scale: Math.min(0.6 * aspect, 0.255) };
+    const x = [0.47, -0.48, 0.46, 0.56, -0.48];
+    const from = Math.min(3, Math.floor(stage));
+    const t = stage - from;
+    return {
+        x: x[from] + (x[from + 1] - x[from]) * t,
+        y: 0.01,
+        scale: Math.min(0.6, 0.39 * aspect),
     };
+}
 
-    // Type writer effect
-    async function typeWriter(text, element, speed = 5) {
-        return new Promise(resolve => {
-            let i = 0;
-            const type = () => {
-                if (i < text.length) {
-                    element.textContent += text.charAt(i);
-                    i++;
-                    setTimeout(type, Math.random() * 30 + speed);
-                } else {
-                    resolve();
-                }
-            };
-            type();
-        });
+function onScroll() {
+    const view = innerHeight;
+    const tops = sections.map((section) => section.getBoundingClientRect().top);
+
+    // Each boundary morphs the hologram while it crosses the screen
+    const stage = tops.slice(1).reduce((sum, top) => sum + clamp((view * 0.85 - top) / (view * 0.7)), 0);
+    const current = Math.max(0, tops.findLastIndex((top) => top <= view * 0.5));
+
+    // Fade the hologram back once text scrolls over where it lives
+    let dim = 1;
+    const past = -tops[current];
+    if (portrait.matches) dim = 1 - 0.7 * clamp((past - view * 0.08) / (view * 0.3));
+    else if (sections[current].id === 'projects') dim = 1 - 0.74 * clamp((past - view * 0.2) / (view * 0.5));
+
+    if (forcedShape === null) {
+        const place = placement(stage);
+        hologram.set({ stage, dim, ...place });
     }
 
-    // Print text to terminal
-    async function printToTerminal(text, className = '') {
-        // Handle multi-line text
-        const lines = text.split('\n');
-        let lastLine;
-        
-        for (let i = 0; i < lines.length; i++) {
-            const line = document.createElement('div');
-            if (className) line.className = className;
-            if (i === 0) line.style.marginTop = '0';
-            if (i === lines.length - 1) line.style.marginBottom = '0';
-            
-            terminalBody.insertBefore(line, commandLine);
-            await typeWriter(lines[i], line);
-            lastLine = line;
-        }
-        
-        return lastLine;
-    }
-
-    // Process command
-    async function processCommand(command) {
-        if (isProcessing) return;
-        isProcessing = true;
-        
-        // Add command to history
-        if (command.trim() !== '' && command !== commandHistory[commandHistory.length - 1]) {
-            commandHistory.push(command);
-            historyIndex = commandHistory.length;
-        }
-        
-        // Show command in terminal
-        const cmdLine = document.createElement('div');
-        cmdLine.className = 'command-line';
-        cmdLine.innerHTML = '<span class="prompt">user@portfolio:~$</span> <span class="command-text"></span>';
-        cmdLine.querySelector('.command-text').textContent = command;
-        terminalBody.insertBefore(cmdLine, commandLine);
-        
-        // Process command
-        const [cmd, ...args] = command.trim().split(' ');
-        
-        // Add slight delay before response
-        await new Promise(resolve => setTimeout(resolve, 200));
-        
-        // Handle async commands
-        if (cmd === 'github') {
-            const loading = await printToTerminal('Fetching GitHub activity...', 'command-response');
-            try {
-                const response = await responses.github();
-                terminalBody.removeChild(loading);
-                await printToTerminal(response, 'command-response');
-            } catch (error) {
-                terminalBody.removeChild(loading);
-                await printToTerminal(`Error: ${error.message}`, 'command-response error');
-            }
-            isProcessing = false;
-            return;
-        } else if (cmd === 'clear') {
-            // Clear terminal
-            while (terminalBody.firstChild !== commandLine) {
-                terminalBody.removeChild(terminalBody.firstChild);
-            }
-        } else if (Object.hasOwn(responses, cmd)) {
-            // Handle commands with responses
-            const responseText = typeof responses[cmd] === 'function' 
-                ? responses[cmd](args) 
-                : responses[cmd];
-            
-            if (responseText) {
-                await printToTerminal(responseText, 'command-response');
-            }
-        } else if (cmd) {
-            // Command not found
-            await printToTerminal(`Command not found: ${cmd}\nType 'help' for available commands.`, 'command-error');
-        }
-        
-        // Scroll to bottom
-        terminalBody.scrollTop = terminalBody.scrollHeight;
-        isProcessing = false;
-    }
-
-    // Initialize terminal
-    async function initTerminal() {
-        try {
-            printToTerminal(welcomeMessage, 'welcome-message');
-            initGitHubGraph();
-            
-            // Set focus to command line
-            commandLine.focus();
-        } catch (error) {
-            console.error('Error initializing terminal:', error);
-            printToTerminal('Error initializing terminal. Please check console for details.', 'error');
-        }
-    }
-
-    // Event listeners
-    document.addEventListener('keydown', async (e) => {
-        const terminalOpen = !terminal.classList.contains('hidden');
-        if (terminalOpen && document.activeElement === document.body && !e.ctrlKey && !e.metaKey && !e.altKey) {
-            // Stop the space bar from scrolling the page while typing
-            if (e.key === ' ') e.preventDefault();
-
-            // Handle typing in terminal
-            if (e.key.length === 1) {
-                currentCommand += e.key;
-                commandText.textContent = currentCommand;
-            } else if (e.key === 'Backspace') {
-                currentCommand = currentCommand.slice(0, -1);
-                commandText.textContent = currentCommand;
-            } else if (e.key === 'Enter' && currentCommand.trim() !== '') {
-                const cmd = currentCommand;
-                currentCommand = '';
-                commandText.textContent = '';
-                await processCommand(cmd);
-            } else if (e.key === 'ArrowUp') {
-                // Command history navigation
-                if (commandHistory.length > 0 && historyIndex > 0) {
-                    historyIndex--;
-                    currentCommand = commandHistory[historyIndex];
-                    commandText.textContent = currentCommand;
-                }
-            } else if (e.key === 'ArrowDown') {
-                if (historyIndex < commandHistory.length - 1) {
-                    historyIndex++;
-                    currentCommand = commandHistory[historyIndex] || '';
-                    commandText.textContent = currentCommand;
-                } else {
-                    historyIndex = commandHistory.length;
-                    currentCommand = '';
-                    commandText.textContent = '';
-                }
-            } else if (e.key === 'Tab') {
-                e.preventDefault();
-                // Simple tab completion
-                const commands = Object.keys(responses);
-                const input = currentCommand.toLowerCase();
-                const matches = commands.filter(cmd => cmd.startsWith(input));
-                
-                if (matches.length === 1) {
-                    currentCommand = matches[0];
-                    commandText.textContent = currentCommand;
-                } else if (matches.length > 1) {
-                    // Show possible completions
-                    await printToTerminal('\n' + matches.join('  '), 'command-suggestion');
-                    terminalBody.scrollTop = terminalBody.scrollHeight;
-                }
-            }
-        }
+    links.forEach((link) => {
+        if (link.hash === `#${sections[current].id}`) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
     });
+    caption.textContent = sections[current].dataset.caption;
+    if (current === 0 && matchMedia('(pointer: coarse)').matches) caption.textContent = 'Tap anywhere to send a pulse.';
 
-    // Click anywhere to focus terminal
-    document.addEventListener('click', () => {
-        commandLine.focus();
-    });
+    const scrollable = document.documentElement.scrollHeight - view;
+    progress.style.transform = `scaleX(${scrollable > 0 ? scrollY / scrollable : 0})`;
 
-    // Start terminal
-    initTerminal();
+    if (!hologram.ok) frameOverlay({ ...placement(current), dim });
+}
 
-    // Smooth scrolling for navigation links
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-        anchor.addEventListener('click', function(e) {
-            e.preventDefault();
-            const targetId = this.getAttribute('href');
-            if (targetId === '#') return;
-            
-            const targetSection = document.querySelector(targetId);
-            if (targetSection) {
-                targetSection.scrollIntoView({ behavior: 'smooth' });
-            }
-        });
-    });
+// Keeps the ring and caption locked to the hologram as it moves
+function frameOverlay({ x, y, scale, dim }) {
+    const cx = (x * 0.5 + 0.5) * innerWidth;
+    const cy = (0.5 - y * 0.5) * innerHeight;
+    const size = scale * innerHeight * 1.34;
+    reticle.style.width = reticle.style.height = `${size}px`;
+    reticle.style.transform = `translate(${cx - size / 2}px, ${cy - size / 2}px)`;
+    reticle.style.opacity = dim;
+    const captionY = innerHeight - 32;
+    caption.style.transform = `translate(${cx - caption.offsetWidth / 2}px, ${captionY}px)`;
+    caption.style.opacity = dim < 0.6 ? 0 : 1;
+}
+hologram.onFrame = frameOverlay;
 
-    // Navbar scroll effect
-    const navbar = document.querySelector('.main-nav');
-    window.addEventListener('scroll', () => {
-        if (window.scrollY > 50) {
-            navbar.classList.add('scrolled');
-        } else {
-            navbar.classList.remove('scrolled');
-        }
-    });
+addEventListener('scroll', () => {
+    endProjection();
+    onScroll();
+}, { passive: true });
+addEventListener('resize', () => {
+    hologram.ok && hologram.resize();
+    onScroll();
+});
 
-    // Mobile menu toggle
-    const hamburger = document.querySelector('.hamburger');
-    const navLinks = document.querySelector('.nav-links');
-    
-    if (hamburger) {
-        hamburger.addEventListener('click', () => {
-            hamburger.classList.toggle('active');
-            navLinks.classList.toggle('active');
-        });
-    }
+/* ---------- Pointer: repel, drag to spin, click to pulse ---------- */
 
-    // Close mobile menu when clicking a link
-    document.querySelectorAll('.nav-link').forEach(link => {
-        link.addEventListener('click', () => {
-            hamburger.classList.remove('active');
-            navLinks.classList.remove('active');
-        });
-    });
+const toClip = (e) => [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
+const isEmptySpace = (target) =>
+    !target.closest('a, button, input, textarea, label, h1, h2, h3, p, li, ul, ol, canvas, .glass, .topbar, footer');
+let press = null;
 
-    // Animate skill bars on scroll
-    const skillBars = document.querySelectorAll('.skill-level');
-    
-    const animateSkills = () => {
-        skillBars.forEach(bar => {
-            const level = bar.parentElement.getAttribute('data-level');
-            if (isElementInViewport(bar) && !bar.style.width) {
-                bar.style.width = `${level}%`;
-                bar.style.transition = 'width 1.5s ease-in-out';
-            }
-        });
-    };
-
-    // Check if element is in viewport
-    function isElementInViewport(el) {
-        const rect = el.getBoundingClientRect();
-        return (
-            rect.top >= 0 &&
-            rect.left >= 0 &&
-            rect.bottom <= (window.innerHeight || document.documentElement.clientHeight) &&
-            rect.right <= (window.innerWidth || document.documentElement.clientWidth)
-        );
-    }
-
-    // Initialize particles.js
-    if (typeof particlesJS !== 'undefined') {
-        particlesJS('particles-js', {
-            particles: {
-                number: { value: 80, density: { enable: true, value_area: 800 } },
-                color: { value: "#00f7ff" },
-                shape: { type: "circle" },
-                opacity: {
-                    value: 0.5,
-                    random: true,
-                    anim: { enable: true, speed: 1, opacity_min: 0.1, sync: false }
-                },
-                size: {
-                    value: 3,
-                    random: true,
-                    anim: { enable: true, speed: 2, size_min: 0.1, sync: false }
-                },
-                line_linked: {
-                    enable: true,
-                    distance: 150,
-                    color: "#00a8ff",
-                    opacity: 0.2,
-                    width: 1
-                },
-                move: {
-                    enable: true,
-                    speed: 1,
-                    direction: "none",
-                    random: true,
-                    straight: false,
-                    out_mode: "out",
-                    bounce: false,
-                    attract: { enable: false, rotateX: 600, rotateY: 1200 }
-                }
-            },
-            interactivity: {
-                detect_on: "canvas",
-                events: {
-                    onhover: { enable: true, mode: "grab" },
-                    onclick: { enable: true, mode: "push" },
-                    resize: true
-                },
-                modes: {
-                    grab: { distance: 140, line_linked: { opacity: 1 } },
-                    push: { particles_nb: 4 }
-                }
-            },
-            retina_detect: true
-        });
-    }
-
-    // Animate elements on scroll
-    const animateOnScroll = () => {
-        const elements = document.querySelectorAll('.animate-on-scroll');
-        elements.forEach(element => {
-            if (isElementInViewport(element)) {
-                element.classList.add('animated');
-            }
-        });
-    };
-
-    // Set current year in footer
-    document.getElementById('year').textContent = new Date().getFullYear();
-
-    // Initialize animations
-    window.addEventListener('scroll', () => {
-        animateSkills();
-        animateOnScroll();
-    });
-
-    // Initial check in case elements are already in viewport
-    animateSkills();
-    animateOnScroll();
-
-    // Form submission
-    const contactForm = document.getElementById('contact-form');
-    if (contactForm) {
-        contactForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            // There is no backend, so hand the message to the visitor's email app
-            const data = new FormData(this);
-            const subject = encodeURIComponent(`Portfolio message from ${data.get('name')}`);
-            const body = encodeURIComponent(`${data.get('message')}\n\nReply to: ${data.get('email')}`);
-            window.location.href = `mailto:abhashlimbu@gmail.com?subject=${subject}&body=${body}`;
-        });
+addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    hologram.pointer(...toClip(e));
+    if (press?.dragging) {
+        hologram.drag(e.clientX - press.x, e.clientY - press.y);
+        press.x = e.clientX;
+        press.y = e.clientY;
     }
 });
+addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !isEmptySpace(e.target)) return;
+    const dragging = e.pointerType === 'mouse';
+    press = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, dragging };
+    if (dragging) {
+        e.preventDefault(); // no text selection while spinning
+        hologram.grab(true);
+        document.body.style.cursor = 'grabbing';
+    }
+});
+const release = (e) => {
+    if (!press) return;
+    if (e.type === 'pointerup' && Math.hypot(e.clientX - press.startX, e.clientY - press.startY) < 6) {
+        hologram.pulse(...toClip(e));
+    }
+    press = null;
+    hologram.grab(false);
+    document.body.style.cursor = '';
+};
+addEventListener('pointerup', release);
+addEventListener('pointercancel', release);
+document.documentElement.addEventListener('pointerleave', () => hologram.pointer(9, 9));
+
+/* ---------- Skills and journey light up their part of the hologram ---------- */
+
+function linkToHologram(buttons, key) {
+    let pinned = -1;
+    const mark = () => buttons.forEach((button, i) => {
+        button.classList.toggle('on', i === pinned);
+        if (button.hasAttribute('aria-pressed')) button.setAttribute('aria-pressed', String(i === pinned));
+    });
+    buttons.forEach((button, i) => {
+        const show = () => hologram.set({ [key]: i });
+        const restore = () => hologram.set({ [key]: pinned });
+        button.addEventListener('pointerenter', show);
+        button.addEventListener('pointerleave', restore);
+        button.addEventListener('focus', show);
+        button.addEventListener('blur', restore);
+        button.addEventListener('click', () => {
+            pinned = pinned === i ? -1 : i;
+            mark();
+            restore();
+        });
+    });
+}
+linkToHologram(skills, 'ring');
+linkToHologram([...document.querySelectorAll('.journey button')], 'node');
+
+/* ---------- Project card tilts toward the pointer ---------- */
+
+const feature = document.getElementById('feature');
+if (!reducedMotion) {
+    feature.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        const box = feature.getBoundingClientRect();
+        const x = (e.clientX - box.left) / box.width;
+        const y = (e.clientY - box.top) / box.height;
+        feature.style.setProperty('--ry', `${(x - 0.5) * 7}deg`);
+        feature.style.setProperty('--rx', `${(0.5 - y) * 7}deg`);
+        feature.style.setProperty('--gx', `${x * 180}%`);
+        feature.style.setProperty('--gy', `${y * 100}%`);
+    });
+    feature.addEventListener('pointerleave', () => {
+        feature.style.removeProperty('--rx');
+        feature.style.removeProperty('--ry');
+    });
+}
+
+/* ---------- Contact ---------- */
+
+async function copyEmail() {
+    try {
+        await navigator.clipboard.writeText(EMAIL);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+const copyButton = document.getElementById('copyEmail');
+copyButton.addEventListener('click', async () => {
+    copyButton.textContent = await copyEmail() ? 'Copied' : 'Copy failed';
+    setTimeout(() => { copyButton.textContent = 'Copy'; }, 1800);
+});
+
+document.getElementById('contactForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    // No backend, so the visitor's own email app sends the message
+    const data = new FormData(e.target);
+    const subject = encodeURIComponent(`Portfolio message from ${data.get('name')}`);
+    const body = encodeURIComponent(`${data.get('message')}\n\nReply to: ${data.get('email')}`);
+    location.href = `mailto:${EMAIL}?subject=${subject}&body=${body}`;
+    document.getElementById('formNote').textContent =
+        `Your email app should open with the message ready. If it doesn't, write to ${EMAIL}.`;
+});
+
+/* ---------- Swipe left or right to change section ---------- */
+
+const goTo = (id) => document.getElementById(id).scrollIntoView();
+let touch = null;
+addEventListener('touchstart', (e) => {
+    const blocked = e.target.closest('input, textarea, .terminal, .skyline');
+    touch = !blocked && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+addEventListener('touchend', (e) => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.x;
+    const dy = e.changedTouches[0].clientY - touch.y;
+    touch = null;
+    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    const current = Math.max(0, sections.findLastIndex((s) => s.getBoundingClientRect().top <= innerHeight * 0.5));
+    const next = sections[current + (dx < 0 ? 1 : -1)];
+    if (next) goTo(next.id);
+}, { passive: true });
+
+/* ---------- Colour themes and terminal ---------- */
+
+function setTheme(name) {
+    const [holo, solar] = THEMES[name];
+    document.documentElement.style.setProperty('--holo', holo);
+    document.documentElement.style.setProperty('--solar', solar);
+    hologram.theme(holo, solar);
+    dispatchEvent(new Event('limbu:theme'));
+    try { localStorage.setItem('limbu:theme', name); } catch { /* storage blocked */ }
+}
+
+try {
+    const saved = localStorage.getItem('limbu:theme');
+    if (saved && Object.hasOwn(THEMES, saved)) setTheme(saved);
+} catch { /* storage blocked */ }
+
+initTerminal({
+    goTo,
+    themes: THEMES,
+    setTheme,
+    copyEmail,
+    pulse: () => hologram.pulse(hologram.ok ? hologram.now.x : 0, hologram.ok ? hologram.now.y : 0),
+    showShape: (stage) => {
+        forcedShape = stage;
+        const place = placement(stage);
+        // The terminal covers the right side, so project on the left
+        if (!portrait.matches) place.x = -0.4;
+        hologram.set({ stage, dim: 1, ...place });
+        document.body.classList.add('projecting');
+        caption.textContent = sections[stage].dataset.caption;
+    },
+    onClose: () => {
+        if (forcedShape === null) return;
+        endProjection();
+        onScroll();
+    },
+});
+
+/* ---------- Opening: the name decodes while the particles assemble ---------- */
+
+function decode(node, delay) {
+    const text = node.textContent;
+    const glyphs = 'ABCDEFGHJKLMNPRSTUVXYZ0123456789';
+    const start = performance.now() + delay;
+    const tick = (now) => {
+        const done = clamp((now - start) / 1100) * (text.length + 1);
+        node.textContent = [...text]
+            .map((char, i) => (i < done - 1 ? char : glyphs[Math.floor(Math.random() * glyphs.length)]))
+            .join('');
+        if (done < text.length + 1) requestAnimationFrame(tick);
+        else node.textContent = text;
+    };
+    requestAnimationFrame(tick);
+}
+if (!reducedMotion) document.querySelectorAll('[data-decode]').forEach((node, i) => decode(node, i * 250));
+
+document.getElementById('year').textContent = new Date().getFullYear();
+onScroll();
+initLive();
+initBoard(document.getElementById('board'), document.getElementById('boardMove'), { reducedMotion });
