@@ -26,6 +26,9 @@ page does not use that server's API.
 | `js/shapes.js` | The five particle shapes |
 | `js/board.js` | Chess board replay on the project card |
 | `js/terminal.js` | The command terminal |
+| `js/puzzle.js` | The chess puzzle |
+| `js/readme.js` | Turns a repository's README into terminal text |
+| `js/mail.js` | Gmail, Outlook and email-app links for the contact form and `hire` |
 | `js/live.js`, `js/githubService.js` | Repositories, languages and contributions from GitHub |
 | `vercel-server/` | Serverless endpoint for the contribution calendar |
 
@@ -40,4 +43,16 @@ page does not use that server's API.
 
 ## Terminal
 
-Press `` ` `` or `Ctrl`+`K`, then type `help`.
+Press `` ` `` or `Ctrl`+`K`, then type `help` or tap a suggestion.
+
+| Command | What it does |
+| --- | --- |
+| `tour` | Walks through the page in five stops |
+| `ls`, `open <name>` | Lists your public repositories and shows a README |
+| `say <words>` | Spells the words in the hologram's particles |
+| `puzzle` | The last two moves of the Opera Game, played on a board |
+| `hire` | Asks two questions and drafts an email |
+
+`ls` and `open` read GitHub from the visitor's browser, so a README is what they see:
+give the projects you want noticed a good one. The tour's wording is in `TOUR` in
+`js/terminal.js`.
