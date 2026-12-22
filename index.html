@@ -17,7 +17,7 @@
     <!-- Particles Container -->
     <div id="particles-js"></div>
     
-    <div class="terminal" id="terminal">
+    <div class="terminal hidden" id="terminal">
         <div class="terminal-header">
             <div class="terminal-buttons">
                 <span class="terminal-btn close"></span>
@@ -81,8 +81,8 @@
         <section id="hero" class="section">
             <div class="grid-lines"></div>
             <div class="container">
-                <h1 class="glitch" data-text="LIMBU ABHASH">ABHASH LIMBU</h1>
-                <h2 class="subtitle">Full Stack Developer & AI Enthusiast</h2>
+                <h1 class="glitch" data-text="ABHASH LIMBU">ABHASH LIMBU</h1>
+                <h2 class="hero-subtitle">Full Stack Developer & AI Enthusiast</h2>
                 <div class="cta-buttons">
                     <a href="#contact" class="btn btn-primary">Get in Touch</a>
                     <a href="#projects" class="btn btn-secondary">View My Work</a>
@@ -157,25 +157,13 @@
                 <div class="projects-grid">
                     <div class="project-card">
                         <div class="project-image">
-                            <img src="images/chess.jpeg" alt="Chess" class="project-image">
+                            <img src="images/chess.jpeg" alt="Chess">
                             <div class="project-overlay">
                                 <h3>Chess</h3>
                                 <p>A modular web-based chess application with AI opponent, multiplayer, and local multiplayer features powered by Stockfish.</p>
                                 <div class="project-links">
                                     <a href="https://abhashlimbu.com.np/ChessWeb/" class="project-link">View Demo</a>
                                     <a href="https://github.com/Abhash157/ChessWeb" class="project-link">GitHub</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="project-card">
-                        <div class="project-image">
-                            <div class="project-overlay">
-                                <h3>Project Two</h3>
-                                <p>A brief description of the project and the technologies used.</p>
-                                <div class="project-links">
-                                    <a href="#" class="project-link">View Demo</a>
-                                    <a href="#" class="project-link">GitHub</a>
                                 </div>
                             </div>
                         </div>
@@ -240,14 +228,12 @@
                     <a href="#contact">Contact</a>
                 </div>
                 <div class="social-links">
-                    <a href="#" aria-label="GitHub"><i class="fab fa-github"></i></a>
-                    <a href="#" aria-label="LinkedIn"><i class="fab fa-linkedin"></i></a>
-                    <a href="#" aria-label="Twitter"><i class="fab fa-twitter"></i></a>
-                    <a href="#" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+                    <a href="https://github.com/Abhash157" target="_blank" rel="noopener" aria-label="GitHub"><i class="fab fa-github"></i></a>
+                    <a href="https://www.linkedin.com/in/abhash-limbu-a33872281/" target="_blank" rel="noopener" aria-label="LinkedIn"><i class="fab fa-linkedin"></i></a>
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>&copy; <span id="year"></span> Your Name. All rights reserved.</p>
+                <p>&copy; <span id="year"></span> Abhash Limbu. All rights reserved.</p>
                 <p>Designed with <i class="fas fa-heart"></i> and <i class="fas fa-coffee"></i></p>
             </div>
         </div>
@@ -257,21 +243,5 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
     <script type="module" src="js/main.js"></script>
     <script src="js/gestures.js"></script>
-    <script>
-      (async () => {
-        const endpoint = 'https://vercel-server-henna.vercel.app/api/github-contributions?username=Abhash157';
-        try {
-          const res = await fetch(endpoint);
-          const data = await res.json();
-          const total = data?.data?.user?.contributionsCollection?.contributionCalendar?.totalContributions ?? 0;
-          const box = document.getElementById('github-graph-box');
-          if (box) {
-            box.textContent = `Contributions (last 12 months): ${total}`;
-          }
-        } catch (e) {
-          console.error('Failed to load contributions', e);
-        }
-      })();
-    </script>
 </body>
 </html>

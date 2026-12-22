@@ -1575,3 +1575,48 @@ a:hover {
     background: var(--cyber-gradient-2);
     box-shadow: 0 0 15px var(--primary);
 }
+/* Layout fixes */
+.project-card {
+    min-height: 280px;
+}
+
+/* No hover on touch screens, so keep project details visible */
+@media (hover: none) {
+    .project-overlay {
+        opacity: 1;
+        background: rgba(10, 10, 15, 0.82);
+    }
+}
+
+#hero .container {
+    text-align: center;
+}
+
+#hero h1 {
+    font-size: clamp(2.2rem, 7vw, 4rem);
+}
+
+/* Keep the top HUD corners below the navigation bar */
+.top-left,
+.top-right {
+    top: 90px;
+}
+
+.skill-level {
+    width: 0;
+}
+
+@media (max-width: 768px) {
+    #hud {
+        display: none;
+    }
+
+    .terminal {
+        position: fixed;
+        top: 70px;
+        left: 10px;
+        width: calc(100% - 20px);
+        height: min(500px, calc(100vh - 160px));
+        margin: 0;
+    }
+}

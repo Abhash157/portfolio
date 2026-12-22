@@ -184,6 +184,7 @@ Available commands:
   skills    - View my technical skills
   projects  - See my featured projects
   contact   - Get in touch with me
+  github    - Show recent GitHub activity
   clear     - Clear the terminal
   date      - Show current date and time
   theme     - Change terminal theme
@@ -212,25 +213,19 @@ For more details, please visit the skills section below.
         projects: `
 FEATURED PROJECTS:
 
-1. Project Aurora - A revolutionary AI platform
-   • React, Node.js, TensorFlow
-   • Real-time data processing
-   • Machine learning integration
-
-2. Nebula Dashboard
-   • Vue.js, D3.js, Express
-   • Data visualization suite
-   • Customizable widgets
+1. Chess - A modular web-based chess application
+   • AI opponent powered by Stockfish
+   • Online and local multiplayer
+   • github.com/Abhash157/ChessWeb
 
 Scroll down to view project details and links.
         `,
         contact: `
 CONTACT INFORMATION:
 
-Email: contact@yourdomain.com
-GitHub: github.com/yourusername
-LinkedIn: linkedin.com/in/yourprofile
-Twitter: @yourhandle
+Email: abhashlimbu@gmail.com
+GitHub: github.com/Abhash157
+LinkedIn: linkedin.com/in/abhash-limbu-a33872281
 
 For business inquiries or collaboration opportunities, 
 please use the contact form below.
@@ -276,14 +271,13 @@ please use the contact form below.
                 const lastPush = pushEvents[0];
                 const repoActivity = {};
                 
-                // Count commits per repo
+                // Count pushes per repo (the events API no longer lists commits)
                 pushEvents.forEach(event => {
                     const repo = event.repo.name;
-                    const commitCount = event.payload.commits.length;
-                    repoActivity[repo] = (repoActivity[repo] || 0) + commitCount;
+                    repoActivity[repo] = (repoActivity[repo] || 0) + 1;
                 });
                 
-                // Sort repos by commit count
+                // Sort repos by push count
                 const sortedRepos = Object.entries(repoActivity)
                     .sort((a, b) => b[1] - a[1])
                     .slice(0, 5); // Top 5 most active repos
@@ -301,7 +295,7 @@ please use the contact form below.
                 if (sortedRepos.length > 0) {
                     responseText += `Most Active Repositories:\n`;
                     sortedRepos.forEach(([repo, count]) => {
-                        responseText += `- ${repo}: ${count} commit${count !== 1 ? 's' : ''}\n`;
+                        responseText += `- ${repo}: ${count} push${count !== 1 ? 'es' : ''}\n`;
                     });
                 } else {
                     responseText += 'No recent repository activity found.';
@@ -366,7 +360,8 @@ please use the contact form below.
         // Show command in terminal
         const cmdLine = document.createElement('div');
         cmdLine.className = 'command-line';
-        cmdLine.innerHTML = `<span class="prompt">user@portfolio:~$</span> <span class="command-text">${command}</span>`;
+        cmdLine.innerHTML = '<span class="prompt">user@portfolio:~$</span> <span class="command-text"></span>';
+        cmdLine.querySelector('.command-text').textContent = command;
         terminalBody.insertBefore(cmdLine, commandLine);
         
         // Process command
@@ -393,7 +388,7 @@ please use the contact form below.
             while (terminalBody.firstChild !== commandLine) {
                 terminalBody.removeChild(terminalBody.firstChild);
             }
-        } else if (responses[cmd]) {
+        } else if (Object.hasOwn(responses, cmd)) {
             // Handle commands with responses
             const responseText = typeof responses[cmd] === 'function' 
                 ? responses[cmd](args) 
@@ -428,7 +423,11 @@ please use the contact form below.
 
     // Event listeners
     document.addEventListener('keydown', async (e) => {
-        if (document.activeElement === document.body) {
+        const terminalOpen = !terminal.classList.contains('hidden');
+        if (terminalOpen && document.activeElement === document.body && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            // Stop the space bar from scrolling the page while typing
+            if (e.key === ' ') e.preventDefault();
+
             // Handle typing in terminal
             if (e.key.length === 1) {
                 currentCommand += e.key;
@@ -631,9 +630,11 @@ please use the contact form below.
     if (contactForm) {
         contactForm.addEventListener('submit', function(e) {
             e.preventDefault();
-            // Add your form submission logic here
-            alert('Thank you for your message! I will get back to you soon.');
-            this.reset();
+            // There is no backend, so hand the message to the visitor's email app
+            const data = new FormData(this);
+            const subject = encodeURIComponent(`Portfolio message from ${data.get('name')}`);
+            const body = encodeURIComponent(`${data.get('message')}\n\nReply to: ${data.get('email')}`);
+            window.location.href = `mailto:abhashlimbu@gmail.com?subject=${subject}&body=${body}`;
         });
     }
 });

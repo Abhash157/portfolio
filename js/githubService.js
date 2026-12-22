@@ -16,20 +16,20 @@ class GitHubService {
         }
 
         try {
-            const response = await fetch('/api/github/contributions');
+            const response = await fetch('https://vercel-server-henna.vercel.app/api/github-contributions?username=Abhash157');
             
             if (!response.ok) {
                 throw new Error(`Failed to fetch contributions: ${response.statusText}`);
             }
             
             const result = await response.json();
-            const weeks = result.data.user.contributionsCollection.contributionCalendar.weeks;
+            const calendar = result.data.user.contributionsCollection.contributionCalendar;
+            const weeks = calendar.weeks;
+            this.total = calendar.totalContributions;
             
             // Cache the response
-            this.cache = {
-                contributions: weeks,
-                lastFetched: now
-            };
+            this.cache.contributions = weeks;
+            this.cache.lastFetched = now;
             
             return weeks;
         } catch (error) {
@@ -75,7 +75,7 @@ class GitHubService {
         let currentWeekDay = -1;
         
         allDays.forEach(day => {
-            const dayOfWeek = new Date(day.date).getDay();
+            const dayOfWeek = new Date(day.date).getUTCDay();
             
             // Start new week if needed
             if (dayOfWeek <= currentWeekDay) {
@@ -136,7 +136,7 @@ class GitHubService {
         const todayStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         const startDateStr = startDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         
-        legend.textContent = `Last 90 days • ${startDateStr} - ${todayStr}`;
+        legend.textContent = `${this.total} contributions in the last year • Graph: ${startDateStr} - ${todayStr}`;
         
         container.appendChild(graph);
         container.appendChild(legend);
