@@ -2,6 +2,7 @@ import { Hologram } from './hologram.js';
 import { initTerminal } from './terminal.js';
 import { initLive } from './live.js';
 import { initBoard } from './board.js';
+import { createPuzzle } from './puzzle.js';
 import { composeUrls } from './mail.js';
 
 const THEMES = {
@@ -22,6 +23,7 @@ const skills = [...document.querySelectorAll('.skill')];
 const reticle = document.getElementById('reticle');
 const caption = document.getElementById('caption');
 const progress = document.getElementById('progress');
+const terminal = document.getElementById('terminal');
 
 skills.forEach((skill) => skill.style.setProperty('--level', skill.dataset.level));
 
@@ -33,11 +35,73 @@ if (!hologram.ok) document.body.classList.add('no-webgl');
 
 /* ---------- Scroll choreography ---------- */
 
-let forcedShape = null; // set by the terminal, released on scroll or close
+let projection = null; // what the terminal is showing in place of the page
+
+const puzzle = createPuzzle(document.getElementById('puzzle'), {
+    onSolved: () => {
+        say('Checkmate');
+        hologram.pulse(hologram.ok ? hologram.target.x : 0, hologram.ok ? hologram.target.y : 0);
+    },
+});
 
 function endProjection() {
-    forcedShape = null;
-    document.body.classList.remove('projecting');
+    projection = null;
+    document.body.classList.remove('projecting', 'shaping', 'spelling', 'puzzling');
+    hologram.hush();
+    puzzle.stop();
+}
+
+// The part of the screen the terminal leaves free: beside it, or above it
+function freeArea() {
+    const panel = terminal.getBoundingClientRect();
+    const top = document.querySelector('.topbar').offsetHeight;
+    const beside = { left: 0, right: panel.left, top, bottom: innerHeight };
+    const above = { left: 0, right: innerWidth, top, bottom: panel.top };
+    const size = (a) => Math.max(0, a.right - a.left) * Math.max(0, a.bottom - a.top);
+    return size(beside) > size(above) ? beside : above;
+}
+
+// Centre something of the given half size (in hologram units) in that area
+function fit({ left, top, right, bottom }, halfWidth, halfHeight, most) {
+    return {
+        x: ((left + right) / innerWidth) - 1,
+        y: 1 - ((top + bottom) / innerHeight),
+        scale: Math.min(most, ((right - left) * 0.9) / (halfWidth * innerHeight), ((bottom - top) * 0.84) / (halfHeight * innerHeight)),
+    };
+}
+
+function project(kind, note, arrange) {
+    endProjection();
+    terminal.classList.remove('left');
+    projection = { from: scrollY, arrange };
+    document.body.classList.add('projecting', kind);
+    caption.textContent = note;
+    arrange(freeArea());
+}
+
+function showShape(stage) {
+    project('shaping', sections[stage].dataset.caption, (area) => {
+        hologram.set({ stage, dim: 1, ...fit(area, 1.3, 1.3, 0.6) });
+    });
+}
+
+function say(text) {
+    if (!hologram.ok) return false;
+    let halfHeight;
+    project('spelling', '', (area) => {
+        // Sampled on the first arrange only: later ones are for a resized window
+        halfHeight ??= hologram.say(text)?.halfHeight;
+        hologram.set({ dim: 1, ...fit(area, 1, halfHeight ?? 0.5, 1.1) });
+    });
+    return true;
+}
+
+function startPuzzle(report) {
+    project('puzzling', '', (area) => {
+        hologram.set({ stage: 3, dim: 0.14, ...fit(area, 1.3, 1.3, 0.6) });
+        puzzle.place(area);
+    });
+    puzzle.start(report);
 }
 
 // Where the hologram sits for each shape: [x, y] in clip space, and its size
@@ -68,17 +132,16 @@ function onScroll() {
     if (portrait.matches) dim = 1 - 0.7 * clamp((past - view * 0.08) / (view * 0.3));
     else if (sections[current].id === 'projects') dim = 1 - 0.74 * clamp((past - view * 0.2) / (view * 0.5));
 
-    if (forcedShape === null) {
-        const place = placement(stage);
-        hologram.set({ stage, dim, ...place });
-    }
+    if (!projection) hologram.set({ stage, dim, ...placement(stage) });
 
     links.forEach((link) => {
         if (link.hash === `#${sections[current].id}`) link.setAttribute('aria-current', 'true');
         else link.removeAttribute('aria-current');
     });
-    caption.textContent = sections[current].dataset.caption;
-    if (current === 0 && matchMedia('(pointer: coarse)').matches) caption.textContent = 'Tap anywhere to send a pulse.';
+    if (!projection) {
+        caption.textContent = sections[current].dataset.caption;
+        if (current === 0 && matchMedia('(pointer: coarse)').matches) caption.textContent = 'Tap anywhere to send a pulse.';
+    }
 
     const scrollable = document.documentElement.scrollHeight - view;
     progress.style.transform = `scaleX(${scrollable > 0 ? scrollY / scrollable : 0})`;
@@ -101,19 +164,21 @@ function frameOverlay({ x, y, scale, dim }) {
 hologram.onFrame = frameOverlay;
 
 addEventListener('scroll', () => {
-    endProjection();
+    // A projection survives a nudge, such as a finger resting on the screen
+    if (projection && Math.abs(scrollY - projection.from) > 40) endProjection();
     onScroll();
 }, { passive: true });
 addEventListener('resize', () => {
     hologram.ok && hologram.resize();
     onScroll();
+    projection?.arrange(freeArea());
 });
 
 /* ---------- Pointer: repel, drag to spin, click to pulse ---------- */
 
 const toClip = (e) => [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
 const isEmptySpace = (target) =>
-    !target.closest('a, button, input, textarea, label, h1, h2, h3, p, li, ul, ol, canvas, .glass, .topbar, footer');
+    !target.closest('a, button, input, textarea, label, h1, h2, h3, p, li, ul, ol, canvas, .glass, .puzzle, .topbar, footer');
 let press = null;
 
 addEventListener('pointermove', (e) => {
@@ -242,7 +307,7 @@ contactForm.addEventListener('submit', (e) => {
 const goTo = (id) => document.getElementById(id).scrollIntoView();
 let touch = null;
 addEventListener('touchstart', (e) => {
-    const blocked = e.target.closest('input, textarea, .terminal, .skyline');
+    const blocked = e.target.closest('input, textarea, .terminal, .puzzle, .skyline');
     touch = !blocked && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
 }, { passive: true });
 addEventListener('touchend', (e) => {
@@ -272,23 +337,40 @@ try {
     if (saved && Object.hasOwn(THEMES, saved)) setTheme(saved);
 } catch { /* storage blocked */ }
 
+// Scroll to a section, keeping its words clear of the terminal
+function visit(id) {
+    endProjection();
+    const section = document.getElementById(id);
+    terminal.classList.toggle('left', !portrait.matches && section.classList.contains('flip'));
+    // Portrait screens put the hologram first and the terminal last, so go straight to the words
+    const heading = portrait.matches && id !== 'hero' ? section.querySelector('h2') : null;
+    if (heading) scrollTo({ top: heading.getBoundingClientRect().top + scrollY - 84 });
+    else section.scrollIntoView();
+    onScroll();
+}
+
 initTerminal({
-    goTo,
+    email: EMAIL,
     themes: THEMES,
     setTheme,
     copyEmail,
+    visit,
+    showShape,
+    say,
+    puzzle: {
+        get active() { return puzzle.active; },
+        start: startPuzzle,
+        attempt: (text) => puzzle.attempt(text),
+        hint: () => puzzle.hint(),
+    },
     pulse: () => hologram.pulse(hologram.ok ? hologram.now.x : 0, hologram.ok ? hologram.now.y : 0),
-    showShape: (stage) => {
-        forcedShape = stage;
-        const place = placement(stage);
-        // The terminal covers the right side, so project on the left
-        if (!portrait.matches) place.x = -0.4;
-        hologram.set({ stage, dim: 1, ...place });
-        document.body.classList.add('projecting');
-        caption.textContent = sections[stage].dataset.caption;
+    release: () => {
+        endProjection();
+        onScroll();
     },
     onClose: () => {
-        if (forcedShape === null) return;
+        terminal.classList.remove('left', 'compact');
+        if (!projection) return;
         endProjection();
         onScroll();
     },

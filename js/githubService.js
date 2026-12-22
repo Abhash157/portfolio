@@ -28,6 +28,15 @@ export const getRepos = () => cached('limbu:repos', async () => {
         ({ name, url: html_url, description, language, fork, pushed: pushed_at }));
 });
 
+// A repository's README as raw Markdown, or '' if it has none
+export const getReadme = (name) => cached(`limbu:readme:${name}`, async () => {
+    const response = await fetch(`https://api.github.com/repos/${USER}/${encodeURIComponent(name)}/readme`,
+        { headers: { Accept: 'application/vnd.github.raw+json' } });
+    if (response.status === 404) return '';
+    if (!response.ok) throw new Error(`${response.status} from api.github.com`);
+    return (await response.text()).slice(0, 12000);
+});
+
 export const getContributions = () => cached('limbu:contributions', async () => {
     const result = await json(CONTRIBUTIONS_URL);
     const calendar = result?.data?.user?.contributionsCollection?.contributionCalendar;

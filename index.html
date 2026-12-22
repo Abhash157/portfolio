@@ -190,12 +190,18 @@
         <a href="#hero">Back to top</a>
     </footer>
 
-    <div class="terminal glass" id="terminal" role="dialog" aria-label="L.I.M.B.U. terminal" hidden>
+    <div class="puzzle" id="puzzle" role="group" aria-label="Chess puzzle" hidden>
+        <p role="status"></p>
+        <div class="puzzle-board"></div>
+    </div>
+
+    <div class="terminal glass" id="terminal" role="dialog" aria-label="L.I.M.B.U. terminal" tabindex="-1" hidden>
         <div class="terminal-head">
             <span>L.I.M.B.U. terminal</span>
             <button type="button" id="termClose" aria-label="Close terminal">Close</button>
         </div>
         <div class="terminal-log" id="termLog" aria-live="polite"></div>
+        <div class="terminal-chips" id="termChips" role="group" aria-label="Suggestions"></div>
         <form class="terminal-input" id="termForm" autocomplete="off">
             <label for="termInput">visitor@limbu:~$</label>
             <input id="termInput" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="send">

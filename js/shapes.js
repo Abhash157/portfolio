@@ -193,6 +193,67 @@ export function buildShapes(count, levels) {
     return { shapes, seed, meta };
 }
 
+// Points that spell a short message, one for every particle. The text is 2 units wide
+export function sampleText(text, count) {
+    const lines = [];
+    for (const word of text.trim().slice(0, 28).split(/\s+/)) {
+        const joined = lines.length ? `${lines.at(-1)} ${word}` : word;
+        if (lines.length && (joined.length <= 11 || lines.length === 3)) lines[lines.length - 1] = joined;
+        else lines.push(word);
+    }
+
+    const size = 140;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const font = `700 ${size}px Saira, 'Segoe UI', sans-serif`;
+    ctx.font = font;
+    // A minimum width stops one or two letters from being blown up to fill the screen
+    const width = Math.ceil(Math.max(size * 3, ...lines.map((line) => ctx.measureText(line).width))) + 24;
+    const height = Math.ceil(lines.length * size * 1.05) + 24;
+    canvas.width = width;
+    canvas.height = height;
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    lines.forEach((line, i) => ctx.fillText(line, width / 2, 12 + size * 1.05 * (i + 0.5)));
+
+    const { edges, fill } = outline(ctx, width, height);
+    if (!edges.length) return null;
+
+    const unit = 2 / width;
+    const halfHeight = height / width;
+    const points = new Float32Array(count * 4);
+    const spread = (amount) => (Math.random() - 0.5) * amount;
+    for (let i = 0; i < count; i++) {
+        const r = Math.random();
+        if (r > 0.92) { // loose dust around the words
+            points.set([spread(2.3), spread(halfHeight * 2 + 0.5), spread(0.5), 0.3], i * 4);
+            continue;
+        }
+        const list = r < 0.5 || !fill.length ? edges : fill;
+        const [px, py] = list[Math.floor(Math.random() * list.length)];
+        points.set([(px - width / 2 + spread(1.5)) * unit, (height / 2 - py + spread(1.5)) * unit, spread(0.03), 1], i * 4);
+    }
+    return { points, halfHeight, ink: (edges.length + fill.length) * unit * unit };
+}
+
+// Lit pixels of a drawing, split into its outline and its inside
+function outline(ctx, width, height) {
+    const { data } = ctx.getImageData(0, 0, width, height);
+    const filled = (x, y) => x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4 + 3] > 128;
+    const edges = [];
+    const fill = [];
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            if (!filled(x, y)) continue;
+            const inside = filled(x - 2, y) && filled(x + 2, y) && filled(x, y - 2) && filled(x, y + 2);
+            (inside ? fill : edges).push([x, y]);
+        }
+    }
+    return { edges, fill };
+}
+
 function sampleKnight() {
     const size = KNIGHT_SIZE;
     const canvas = document.createElement('canvas');
@@ -231,16 +292,5 @@ function sampleKnight() {
     ctx.bezierCurveTo(65, 41, 69, 54, 62, 70);
     ctx.stroke();
 
-    const { data } = ctx.getImageData(0, 0, size, size);
-    const filled = (x, y) => x >= 0 && y >= 0 && x < size && y < size && data[(y * size + x) * 4 + 3] > 128;
-    const edges = [];
-    const fill = [];
-    for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-            if (!filled(x, y)) continue;
-            const inside = filled(x - 2, y) && filled(x + 2, y) && filled(x, y - 2) && filled(x, y + 2);
-            (inside ? fill : edges).push([x, y]);
-        }
-    }
-    return { edges, fill };
+    return outline(ctx, size, size);
 }

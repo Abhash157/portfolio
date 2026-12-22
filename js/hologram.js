@@ -1,8 +1,8 @@
-import { buildShapes } from './shapes.js';
+import { buildShapes, sampleText } from './shapes.js';
 
 const VERTEX = `
-attribute vec4 a0, a1, a2, a3, a4, aSeed, aMeta;
-uniform float uTime, uStage, uAssemble, uAspect, uScale, uSize, uDim, uRing, uNode, uPulse;
+attribute vec4 a0, a1, a2, a3, a4, aSeed, aMeta, aText;
+uniform float uTime, uStage, uAssemble, uAspect, uScale, uSize, uDim, uRing, uNode, uPulse, uText, uInk;
 uniform vec2 uOffset, uRot, uMouse, uPulseAt;
 uniform vec3 uCool, uHot;
 varying vec4 vColor;
@@ -79,6 +79,7 @@ void main() {
             float radius = length(p.xz);
             p = ry(p, t * (radius > 0.55 && radius < 0.85 ? -0.16 : 0.12));
         }
+        i *= 1.0 - 0.75 * uText;
     } else {
         float stage = clamp(uStage, 0.0, 4.0);
         float from = floor(min(stage, 3.999));
@@ -95,6 +96,17 @@ void main() {
         p += (aSeed.yzw - 0.5) * burst * 1.2;
         p = ry(p, burst * (aSeed.y - 0.35) * 1.6);
         p = rx(ry(p, uRot.x), uRot.y);
+
+        // Words typed into the terminal take over from the shape
+        if (uText > 0.001) {
+            float w = smoothstep(0.0, 1.0, clamp(uText * 1.5 - aSeed.x * 0.5, 0.0, 1.0));
+            vec3 q = aText.xyz + vec3(sin(t * 1.3 + aSeed.y * 20.0), cos(t * 1.1 + aSeed.z * 20.0), 0.0) * 0.004;
+            float sweep = exp(-pow((q.x - (fract(t * 0.22) * 3.4 - 1.7)) * 7.0, 2.0));
+            p = mix(p, rx(ry(q, uRot.x * 0.35), uRot.y * 0.35), w);
+            p += (aSeed.zwy - 0.5) * sin(w * 3.14159265) * 0.7;
+            i = mix(i, uInk * aText.w * (1.0 + sweep), w);
+            hot = mix(hot, max(sweep, step(aSeed.w, 0.05)), w);
+        }
     }
 
     // Opening sequence: particles fly in from deep space
@@ -151,8 +163,10 @@ export class Hologram {
         if (!gl) return;
         this.gl = gl;
 
-        this.target = { stage: 0, x: 0.45, y: 0, scale: 0.6, dim: 1, ring: -1, node: -1 };
-        this.now = { stage: 0, x: 0.45, y: 0, scale: 0.6, dim: 1, yaw: 0, pitch: 0 };
+        this.target = { stage: 0, x: 0.45, y: 0, scale: 0.6, dim: 1, ring: -1, node: -1, text: 0 };
+        this.now = { stage: 0, x: 0.45, y: 0, scale: 0.6, dim: 1, text: 0, yaw: 0, pitch: 0 };
+        this.pending = null;
+        this.ink = 0;
         this.spin = { yaw: 0, pitch: 0, velocity: 0, held: false };
         this.mouse = [9, 9];
         this.pulseAt = [0, 0];
@@ -206,9 +220,17 @@ export class Hologram {
             gl.vertexAttribPointer(location, 4, gl.FLOAT, false, 0, 0);
         }
 
+        // The one buffer that changes later: where each particle goes to spell words
+        this.textBuffer = gl.createBuffer();
+        const textLocation = gl.getAttribLocation(program, 'aText');
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.textBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, this.count * 16, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(textLocation);
+        gl.vertexAttribPointer(textLocation, 4, gl.FLOAT, false, 0, 0);
+
         this.uniform = {};
         for (const name of ['uTime', 'uStage', 'uAssemble', 'uAspect', 'uScale', 'uSize', 'uDim', 'uRing', 'uNode',
-            'uPulse', 'uOffset', 'uRot', 'uMouse', 'uPulseAt', 'uCool', 'uHot']) {
+            'uPulse', 'uText', 'uInk', 'uOffset', 'uRot', 'uMouse', 'uPulseAt', 'uCool', 'uHot']) {
             this.uniform[name] = gl.getUniformLocation(program, name);
         }
 
@@ -236,7 +258,19 @@ export class Hologram {
         this.last = ms;
         const ease = 1 - Math.exp(-dt * (this.still ? 40 : 4.2));
         const { now, target, spin } = this;
-        for (const key of ['stage', 'x', 'y', 'scale', 'dim']) now[key] += (target[key] - now[key]) * ease;
+        // New words wait until the old ones have dissolved
+        if (this.pending) {
+            if (now.text < 0.15) {
+                gl.bindBuffer(gl.ARRAY_BUFFER, this.textBuffer);
+                gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pending.points);
+                this.ink = this.pending.ink;
+                this.pending = null;
+                target.text = 1;
+            } else {
+                target.text = 0;
+            }
+        }
+        for (const key of ['stage', 'x', 'y', 'scale', 'dim', 'text']) now[key] += (target[key] - now[key]) * ease;
 
         // A dragged hologram coasts, then settles back to face the viewer
         if (!spin.held) {
@@ -260,6 +294,10 @@ export class Hologram {
         gl.uniform1f(u.uRing, target.ring);
         gl.uniform1f(u.uNode, target.node);
         gl.uniform1f(u.uPulse, (ms - this.pulseStart) / 1000);
+        gl.uniform1f(u.uText, now.text);
+        // Brightness per particle, so big and small words glow about the same
+        const unit = (now.scale * this.height) / 2;
+        gl.uniform1f(u.uInk, Math.max(0.34, Math.min(1.1, (this.ink * unit * unit * 0.3) / this.count)));
         gl.uniform2f(u.uOffset, now.x, now.y);
         gl.uniform2f(u.uRot, now.yaw, now.pitch);
         gl.uniform2f(u.uMouse, this.still ? 9 : this.mouse[0], this.still ? 9 : this.mouse[1]);
@@ -274,6 +312,18 @@ export class Hologram {
 
     set(values) {
         if (this.ok) Object.assign(this.target, values);
+    }
+
+    // Returns the size of the words so the caller can fit them on screen
+    say(text) {
+        if (!this.ok) return null;
+        this.pending = sampleText(text, this.count);
+        return this.pending;
+    }
+
+    hush() {
+        this.pending = null;
+        this.set({ text: 0 });
     }
 
     pointer(x, y) {

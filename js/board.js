@@ -12,11 +12,9 @@ const BACK_RANK = 'rnbqkbnr';
 
 const at = (square) => ({ file: square.charCodeAt(0) - 97, rank: 8 - Number(square[1]) });
 
-export function initBoard(root, moveLabel, { reducedMotion }) {
+// Pieces on a board element: used by the replay on the project card and by the puzzle
+export function createBoard(root) {
     let pieces = new Map(); // square name -> element
-    let ply = 0;
-    let timer = null;
-    let visible = false;
 
     const place = (piece, square) => {
         const { file, rank } = at(square);
@@ -36,36 +34,57 @@ export function initBoard(root, moveLabel, { reducedMotion }) {
     }
 
     function setUp() {
-        root.textContent = '';
+        root.querySelectorAll('.piece').forEach((piece) => piece.remove());
         pieces = new Map();
-        ply = 0;
         [...'abcdefgh'].forEach((file, i) => {
             add(`${file}8`, BACK_RANK[i], 'black');
             add(`${file}7`, 'p', 'black');
             add(`${file}2`, 'p', 'white');
             add(`${file}1`, BACK_RANK[i], 'white');
         });
-        moveLabel.textContent = 'White to move';
     }
 
-    function move(from, to) {
+    function move(from, to, instant = false) {
         const piece = pieces.get(from);
         const taken = pieces.get(to);
         if (taken) {
-            taken.classList.add('taken');
-            setTimeout(() => taken.remove(), 500);
+            if (instant) {
+                taken.remove();
+            } else {
+                taken.classList.add('taken');
+                setTimeout(() => taken.remove(), 500);
+            }
         }
         pieces.delete(from);
         pieces.set(to, piece);
         place(piece, to);
     }
 
-    function step() {
+    // Plays one half-move of the game and returns how a scoresheet writes it
+    function play(ply, instant = false) {
         const [squares, notation] = GAME[ply];
-        const from = squares.slice(0, 2);
-        const to = squares.slice(2);
-        move(from, to);
-        if (notation === 'O-O-O') move('a1', 'd1');
+        move(squares.slice(0, 2), squares.slice(2), instant);
+        if (notation === 'O-O-O') move('a1', 'd1', instant);
+        return notation;
+    }
+
+    return { setUp, move, play, pieceAt: (square) => pieces.get(square) };
+}
+
+export function initBoard(root, moveLabel, { reducedMotion }) {
+    const board = createBoard(root);
+    let ply = 0;
+    let timer = null;
+    let visible = false;
+
+    function setUp() {
+        board.setUp();
+        ply = 0;
+        moveLabel.textContent = 'White to move';
+    }
+
+    function step() {
+        const notation = board.play(ply);
         const number = Math.floor(ply / 2) + 1;
         moveLabel.textContent = ply === GAME.length - 1
             ? `${number}. ${notation}  Checkmate`

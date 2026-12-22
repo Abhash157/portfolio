@@ -218,7 +218,7 @@ kbd {
 /* ---------- Sections ---------- */
 
 main, footer { position: relative; z-index: 2; transition: opacity 0.4s; }
-.projecting main, .projecting footer { opacity: 0.07; }
+.projecting main, .projecting footer { opacity: 0; }
 
 .stage {
     display: flex;
@@ -529,7 +529,7 @@ footer {
     display: flex;
     flex-direction: column;
     width: min(600px, calc(100vw - 24px));
-    height: min(470px, calc(100svh - 110px));
+    height: min(560px, calc(100svh - 110px));
     font: 400 0.86rem/1.65 var(--mono);
     animation: unfold 0.28s ease-out;
 }
@@ -552,6 +552,59 @@ footer {
 .terminal-log .said { color: var(--solar); }
 .terminal-log .art { color: var(--holo); line-height: 1.25; white-space: pre; }
 .terminal-log .error { color: #ff8d8d; }
+.terminal-log .head { color: var(--white); font-weight: 500; }
+.terminal-log .dim, .terminal-log .code { color: var(--slate); }
+.terminal-log .code { white-space: pre; overflow-x: auto; scrollbar-width: none; }
+
+/* Tappable lines and actions inside the log */
+.terminal-log .row { display: grid; gap: 0 1ch; width: 100%; padding: 1px 0; text-align: left; }
+.terminal-log .row:hover, .terminal-log .row:focus-visible { background: color-mix(in srgb, var(--holo) 13%, transparent); }
+.terminal-log .row span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.terminal-log .row span:first-child { color: var(--holo); }
+.terminal-log .row.help { grid-template-columns: 15ch 1fr; }
+.terminal-log .row.repo { grid-template-columns: minmax(0, 1fr) 11ch 13ch; }
+.terminal-log .row.repo span:not(:first-child) { color: var(--slate); }
+.terminal-log .row.repo span:last-child { text-align: right; }
+.terminal-log .act { display: inline-block; margin: 6px 10px 6px 0; padding: 4px 12px; border: 1px solid var(--holo); color: var(--holo); text-decoration: none; }
+.terminal-log .act:hover { background: color-mix(in srgb, var(--holo) 15%, transparent); }
+
+.terminal-chips { display: flex; flex: none; gap: 8px; overflow-x: auto; padding: 8px 18px; scrollbar-width: none; }
+.terminal-chips:empty { display: none; }
+.terminal-chips button { flex: none; padding: 3px 11px; white-space: nowrap; color: var(--white); border: 1px solid color-mix(in srgb, var(--holo) 38%, transparent); }
+.terminal-chips button:hover { border-color: var(--holo); background: color-mix(in srgb, var(--holo) 15%, transparent); }
+.terminal.left { right: auto; left: 22px; }
+
+/* While words or a puzzle are up, the ring around the hologram gets out of the way */
+.spelling .reticle, .puzzling .reticle, body:has(.terminal:not([hidden])) .caption { opacity: 0 !important; }
+
+/* ---------- Chess puzzle ---------- */
+
+.puzzle { position: fixed; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; pointer-events: none; }
+.puzzle[hidden] { display: none; }
+.puzzle p { font: 500 1.05rem var(--display); font-stretch: 112%; color: var(--white); text-align: center; text-shadow: 0 0 14px var(--void); }
+.puzzle-board {
+    position: relative;
+    width: var(--size);
+    aspect-ratio: 1;
+    container-type: inline-size;
+    transform: perspective(900px) rotateX(22deg);
+    background: repeating-conic-gradient(
+        color-mix(in srgb, var(--holo) 7%, var(--void)) 0 25%,
+        color-mix(in srgb, var(--holo) 26%, var(--void)) 0 50%) 0 0 / 25% 25%;
+    outline: 1px solid var(--holo);
+    box-shadow: 0 0 40px color-mix(in srgb, var(--holo) 45%, transparent);
+    pointer-events: auto;
+}
+.puzzle-board .square { position: absolute; width: 12.5%; height: 12.5%; padding: 0; }
+.puzzle-board .square:hover { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--holo) 70%, transparent); }
+.puzzle-board .square.picked { box-shadow: inset 0 0 0 2px var(--solar); background: color-mix(in srgb, var(--solar) 26%, transparent); }
+.square::before, .square::after { position: absolute; font: 500 0.6rem var(--mono); color: var(--slate); }
+.square::before { content: attr(data-rank); top: 2px; left: 3px; }
+.square::after { content: attr(data-file); right: 3px; bottom: 1px; }
+.puzzle-board .piece { pointer-events: none; }
+.puzzle-board .piece b { font-size: 10.4cqw; transform: translateY(-4%); }
+.puzzle-board.wrong { animation: shake 0.4s; }
+@keyframes shake { 20%, 60% { translate: -8px 0; } 40%, 80% { translate: 8px 0; } }
 
 .terminal-input { display: flex; gap: 10px; padding: 12px 18px 16px; border-top: 1px solid var(--line); }
 .terminal-input label { color: var(--holo); white-space: nowrap; }
@@ -592,7 +645,10 @@ footer {
     .repos a { grid-template-columns: 1fr auto; gap: 4px 16px; }
     .repos a span:nth-of-type(1) { grid-column: 1 / -1; }
     .repos a span:nth-of-type(1):empty { display: none; }
-    .terminal { right: 8px; left: 8px; bottom: 64px; width: auto; height: min(460px, 62svh); }
+    .terminal, .terminal.left { right: 8px; left: 8px; bottom: 64px; width: auto; height: min(460px, 62svh); }
+    .terminal.compact { height: min(360px, 42svh); }
+    .terminal-log .row.repo { grid-template-columns: minmax(0, 1fr) 12ch; }
+    .terminal-log .row.repo span:nth-child(2) { display: none; }
     /* 16px keeps iOS from zooming into the field */
     .terminal-input input, #contactForm input, #contactForm textarea { font-size: 16px; }
     footer { padding-bottom: 92px; }
