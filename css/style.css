@@ -218,7 +218,7 @@ kbd {
 /* ---------- Sections ---------- */
 
 main, footer { position: relative; z-index: 2; transition: opacity 0.4s; }
-.projecting main, .projecting footer { opacity: 0; }
+.projecting main, .projecting footer { opacity: 0; pointer-events: none; }
 
 .stage {
     display: flex;
