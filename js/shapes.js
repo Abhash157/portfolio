@@ -1,11 +1,15 @@
 // Point clouds for the hologram. Every particle has a home in all five shapes,
 // so the shader can morph between them without touching the buffers again.
 
+import { drawEarth } from './earth.js';
+import { NEPAL } from './places.js';
+
 const TAU = Math.PI * 2;
+const RAD = Math.PI / 180;
 const NODE_HEIGHTS = [0.9, 0.64, 0.36, 0.1]; // first journey step sits at the top
 const KNIGHT_SIZE = 220;
 
-export function buildShapes(count, levels) {
+export function buildShapes(count, levels, visitor) {
     let state = 1234567;
     const rand = () => (state = (state * 16807) % 2147483647) / 2147483647;
     const spread = (width) => (rand() - 0.5) * width;
@@ -124,40 +128,71 @@ export function buildShapes(count, levels) {
             : [along * 2.1, -1.02, line * 1.3, 0.34];
     }
 
-    // Globe with signal arcs leaving one point
+    // Earth, with signals leaving Nepal and one of them headed for the visitor
     const onGlobe = (lat, lon, radius) => {
-        const a = (lat * Math.PI) / 180;
-        const b = (lon * Math.PI) / 180;
+        const a = lat * RAD;
+        const b = lon * RAD;
         return [radius * Math.cos(a) * Math.sin(b), radius * Math.sin(a), radius * Math.cos(a) * Math.cos(b)];
     };
-    const hub = onGlobe(22, 10, 1);
-    const targets = [[50, -55], [-5, -70], [-32, 35], [48, 95], [-18, 130], [30, -140]]
+    const R = 0.98;
+    const hub = onGlobe(NEPAL.lat, NEPAL.lon, 1);
+    const away = onGlobe(visitor.lat, visitor.lon, 1);
+    // London, New York, San Francisco, Sydney, Tokyo, Nairobi, Sao Paulo
+    const cities = [[51.5, 0], [40.7, -74], [37.8, -122], [-33.9, 151], [35.7, 140], [-1.3, 37], [-23.5, -47]]
         .map(([lat, lon]) => onGlobe(lat, lon, 1));
-    const isLand = ([x, y, z]) =>
-        Math.sin(3.1 * x + 1.7) * Math.sin(2.7 * y + 4.2) * Math.sin(3.3 * z + 0.6) +
-        0.5 * Math.sin(6.7 * x + 4 * y) * Math.sin(5.9 * z - 3 * x) > 0.22;
+    const { coast, land } = sampleEarth();
+
+    // A spot on the flat map, evenly spread over the sphere rather than over the picture
+    const spot = (list) => {
+        let at;
+        do at = pick(list);
+        while (rand() > Math.cos(at[0] * RAD));
+        return onGlobe(at[0] + spread(0.5), at[1] + spread(0.5), R);
+    };
+
+    // A point part of the way along the great circle between two places
+    function arc(from, to, q, height) {
+        const angle = Math.acos(Math.max(-1, Math.min(1, from[0] * to[0] + from[1] * to[1] + from[2] * to[2])));
+        const [u, v] = angle < 0.01 ? [1 - q, q] : [Math.sin((1 - q) * angle), Math.sin(q * angle)];
+        const p = from.map((value, axis) => value * u + to[axis] * v);
+        const lift = (R * (1 + Math.sin(q * Math.PI) * height * (angle / Math.PI))) / Math.hypot(...p);
+        return p.map((value) => value * lift);
+    }
+
+    // A dot with a ring round it, lying flat on the surface
+    function marker(lat, lon, size) {
+        if (rand() < 0.5) {
+            const centre = onGlobe(lat, lon, R);
+            return sphere(rand() * size * 0.45).map((value, axis) => centre[axis] + value);
+        }
+        const a = rand() * TAU;
+        const [east, north] = [Math.cos(a) * size, Math.sin(a) * size];
+        return onGlobe(lat + north / RAD, lon + east / RAD / Math.max(0.3, Math.cos(lat * RAD)), R);
+    }
 
     function globe(i) {
         const r = rand();
-        const R = 0.98;
-        if (r < 0.2) return [...onGlobe((Math.floor(rand() * 7) - 3) * 22.5, rand() * 360, R), 0.2];
-        if (r < 0.36) return [...onGlobe(rand() * 180 - 90, Math.floor(rand() * 12) * 30, R), 0.17];
-        if (r < 0.78) {
-            let p = sphere(R);
-            while (!isLand(p)) p = sphere(R);
-            return [...p, 0.6];
-        }
-        if (r < 0.95) {
-            const k = Math.floor(rand() * targets.length);
+        if (r < 0.07) return [...onGlobe((Math.floor(rand() * 7) - 3) * 22.5, rand() * 360, R), 0.13];
+        if (r < 0.13) return [...onGlobe(rand() * 180 - 90, Math.floor(rand() * 12) * 30, R), 0.11];
+        if (r < 0.52) return [...spot(coast), 0.6];
+        if (r < 0.73) return [...spot(land), 0.27];
+        if (r < 0.83) {
+            const k = Math.floor(rand() * cities.length);
             const q = rand();
-            const p = hub.map((v, axis) => v + (targets[k][axis] - v) * q);
-            const lift = (R * (1 + Math.sin(q * Math.PI) * 0.3)) / Math.hypot(...p);
             meta[i * 4 + 3] = (q * 0.999 + k * 0.17) % 1;
-            return [p[0] * lift, p[1] * lift, p[2] * lift, 0.7];
+            return [...arc(hub, cities[k], q, 0.42), 0.3];
+        }
+        if (!visitor.home && r < 0.93) {
+            const q = rand();
+            meta[i * 4 + 3] = q * 0.999;
+            return [...arc(hub, away, q, 0.6).map((value) => value + spread(0.012)), 0.85];
+        }
+        if (!visitor.home && r < 0.96) {
+            meta[i * 4 + 3] = 0.999;
+            return [...marker(visitor.lat, visitor.lon, 0.07), 0.8];
         }
         meta[i * 4 + 3] = 0.5;
-        const [x, y, z] = sphere(rand() * 0.07);
-        return [hub[0] * R + x, hub[1] * R + y, hub[2] * R + z, 0.8];
+        return [...marker(NEPAL.lat, NEPAL.lon, 0.09), 0.8];
     }
 
     const stars = Math.floor(count * 0.05);
@@ -252,6 +287,20 @@ function outline(ctx, width, height) {
         }
     }
     return { edges, fill };
+}
+
+// Coast and inland points of the world map, as [lat, lon]
+function sampleEarth() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    drawEarth(ctx);
+    const { edges, fill } = outline(ctx, 720, 360);
+    const degrees = ([x, y]) => [90 - y / 2, x / 2 - 180];
+    // The left and right edges of the picture are one meridian, not a coast
+    const coast = edges.filter(([x, y]) => x > 2 && x < 717 && y < 357);
+    return { coast: coast.map(degrees), land: fill.map(degrees) };
 }
 
 function sampleKnight() {

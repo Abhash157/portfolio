@@ -1,9 +1,11 @@
 import { buildShapes, sampleText } from './shapes.js';
+import { NEPAL } from './places.js';
 
 const VERTEX = `
 attribute vec4 a0, a1, a2, a3, a4, aSeed, aMeta, aText;
 uniform float uTime, uStage, uAssemble, uAspect, uScale, uSize, uDim, uRing, uNode, uPulse, uText, uInk;
 uniform vec2 uOffset, uRot, uMouse, uPulseAt;
+uniform vec3 uGlobe; // turn, tilt and how far it sways
 uniform vec3 uCool, uHot;
 varying vec4 vColor;
 
@@ -45,7 +47,9 @@ void shape(float n, float t, out vec3 p, out float i, out float hot) {
         i *= 1.0 + scan * 1.5;
         hot = scan;
     } else {
-        p = rx(rz(ry(a4.xyz, t * 0.16), 0.3), 0.25); i = a4.w;
+        // Sway instead of spinning, so both ends of the signal stay in view
+        p = rx(ry(a4.xyz, uGlobe.x + sin(t * 0.22) * uGlobe.z), uGlobe.y); i = a4.w;
+        i *= 0.18 + 0.82 * smoothstep(-0.45, 0.35, p.z); // the far side stays faint
         if (aMeta.w > -0.5) { hot = 1.0; i *= 0.25 + 2.4 * pow(fract(aMeta.w - t * 0.3), 8.0); }
     }
 }
@@ -152,12 +156,30 @@ void main() {
 
 const rgb = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
 
+// The turn and tilt that face the globe halfway between Nepal and the visitor,
+// swaying less the further apart they are, so neither slips round the back
+function globeView(visitor) {
+    const vector = ({ lat, lon }) => {
+        const [a, b] = [(lat * Math.PI) / 180, (lon * Math.PI) / 180];
+        return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)];
+    };
+    const home = vector(NEPAL);
+    let middle = vector(visitor).map((value, axis) => value + home[axis]);
+    if (Math.hypot(...middle) < 0.2) middle = home; // opposite sides of the world
+    const [x, y, z] = middle;
+    const tilt = Math.asin(y / Math.hypot(x, y, z));
+    const apart = 2 * Math.acos(Math.min(1, Math.hypot(x, y, z) / 2));
+    return [-Math.atan2(x, z), Math.max(-0.25, Math.min(0.55, tilt)), 0.4 * Math.max(0.15, 1 - apart / 2.5)];
+}
+
 export class Hologram {
-    constructor(canvas, { levels, reducedMotion }) {
+    constructor(canvas, { levels, reducedMotion, visitor }) {
         this.ok = false;
         this.canvas = canvas;
         this.still = reducedMotion;
         this.levels = levels;
+        this.visitor = visitor;
+        this.view = globeView(visitor);
 
         const gl = canvas.getContext('webgl', { antialias: false, powerPreference: 'high-performance' });
         if (!gl) return;
@@ -210,7 +232,7 @@ export class Hologram {
         gl.useProgram(program);
 
         this.count = Math.min(innerWidth, innerHeight) < 700 ? 11000 : 26000;
-        const { shapes, seed, meta } = buildShapes(this.count, this.levels);
+        const { shapes, seed, meta } = buildShapes(this.count, this.levels, this.visitor);
         const attributes = { a0: shapes[0], a1: shapes[1], a2: shapes[2], a3: shapes[3], a4: shapes[4], aSeed: seed, aMeta: meta };
         for (const [name, data] of Object.entries(attributes)) {
             const location = gl.getAttribLocation(program, name);
@@ -230,7 +252,7 @@ export class Hologram {
 
         this.uniform = {};
         for (const name of ['uTime', 'uStage', 'uAssemble', 'uAspect', 'uScale', 'uSize', 'uDim', 'uRing', 'uNode',
-            'uPulse', 'uText', 'uInk', 'uOffset', 'uRot', 'uMouse', 'uPulseAt', 'uCool', 'uHot']) {
+            'uPulse', 'uText', 'uInk', 'uOffset', 'uRot', 'uMouse', 'uPulseAt', 'uGlobe', 'uCool', 'uHot']) {
             this.uniform[name] = gl.getUniformLocation(program, name);
         }
 
@@ -302,6 +324,7 @@ export class Hologram {
         gl.uniform2f(u.uRot, now.yaw, now.pitch);
         gl.uniform2f(u.uMouse, this.still ? 9 : this.mouse[0], this.still ? 9 : this.mouse[1]);
         gl.uniform2f(u.uPulseAt, this.pulseAt[0], this.pulseAt[1]);
+        gl.uniform3fv(u.uGlobe, this.view);
         gl.uniform3fv(u.uCool, this.cool);
         gl.uniform3fv(u.uHot, this.hot);
 

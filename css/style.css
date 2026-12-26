@@ -481,6 +481,7 @@ main, footer { position: relative; z-index: 2; transition: opacity 0.4s; }
 .elsewhere { display: flex; gap: 26px; margin-top: 10px; }
 .elsewhere a { border-bottom: 1px solid var(--line); }
 .elsewhere a:hover { border-color: var(--holo); }
+.local-time { margin-top: 14px; font-size: 0.9rem; }
 
 #contactForm {
     display: grid;

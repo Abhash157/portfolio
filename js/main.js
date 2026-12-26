@@ -5,6 +5,7 @@ import { initBoard } from './board.js';
 import { createPuzzle } from './puzzle.js';
 import { composeUrls } from './mail.js';
 import { greetingFrom } from './greeting.js';
+import { visitorNow, nepalClock } from './places.js';
 
 const THEMES = {
     ice: ['#6fd6ff', '#ffb547'],
@@ -28,9 +29,15 @@ const terminal = document.getElementById('terminal');
 
 skills.forEach((skill) => skill.style.setProperty('--level', skill.dataset.level));
 
+const visitor = visitorNow();
+document.getElementById('contact').dataset.caption = visitor.home
+    ? "Signals from Nepal. You're in the same time zone."
+    : `The bright signal is headed for ${visitor.city}, going by your time zone.`;
+
 const hologram = new Hologram(document.getElementById('holo'), {
     levels: skills.map((skill) => Number(skill.dataset.level)),
     reducedMotion,
+    visitor,
 });
 if (!hologram.ok) document.body.classList.add('no-webgl');
 
@@ -303,6 +310,14 @@ contactForm.addEventListener('submit', (e) => {
         note.textContent = 'Your message is ready in a new tab. Press send there.';
     }
 });
+
+function showLocalTime() {
+    const { time, asleep } = nepalClock();
+    document.getElementById('localTime').textContent =
+        `It's ${time} in Nepal, so ${asleep ? "I'm probably asleep" : 'I should be up'}.`;
+}
+showLocalTime();
+setInterval(showLocalTime, 30000);
 
 /* ---------- Swipe left or right to change section ---------- */
 
