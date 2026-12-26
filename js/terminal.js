@@ -1,6 +1,8 @@
 import { getRepos, getReadme, timeAgo } from './githubService.js';
 import { readmeLines } from './readme.js';
 import { composeUrls } from './mail.js';
+import { searchWords, searchMeaning, modelReady } from './ask.js';
+import { describe, isShown } from './projects.js';
 
 const BANNER = String.raw` _    ___ __  __ ___ _   _
 | |  |_ _|  \/  | _ ) | | |
@@ -9,12 +11,11 @@ const BANNER = String.raw` _    ___ __  __ ___ _   _
 
 const SHAPES = { core: 0, helix: 1, rings: 2, knight: 3, globe: 4 };
 const SECTIONS = { home: 'hero', about: 'about', skills: 'skills', work: 'projects', projects: 'projects', contact: 'contact' };
-const HIDDEN_REPOS = new Set(['test', 'abhash157', 'abhash157.github.io']);
 const STARTERS = ['tour', 'ls', 'say hello', 'puzzle', 'hire'];
 const PROJECTIONS = new Set(['say', 'show', 'puzzle']); // these draw on the page beside the terminal
 
 const HELP = [
-    ['Look around', ['tour', 'ls', 'open <name>', 'about', 'skills', 'projects', 'contact']],
+    ['Look around', ['tour', 'ls', 'open <name>', 'ask <question>', 'about', 'skills', 'projects', 'contact']],
     ['Play', ['say <words>', 'show <shape>', 'puzzle', 'theme <name>', 'pulse']],
     ['Reach me', ['hire', 'email']],
 ];
@@ -172,7 +173,7 @@ export function initTerminal(page) {
     /* ---------- Projects ---------- */
 
     async function repositories() {
-        const repos = (await getRepos()).filter((repo) => !repo.fork && !HIDDEN_REPOS.has(repo.name.toLowerCase()));
+        const repos = (await getRepos()).filter(isShown);
         known = repos.map((repo) => repo.name);
         return repos;
     }
@@ -216,7 +217,7 @@ export function initTerminal(page) {
 
             const head = print(repo.name, 'head', block);
             print([repo.language, `updated ${timeAgo(repo.pushed)}`].filter(Boolean).join(', '), 'dim', block);
-            if (repo.description) print(repo.description, '', block);
+            if (describe(repo)) print(describe(repo), '', block);
             const waiting = print('Reading the README…', 'dim', block);
             const { lines, more } = readmeLines(await getReadme(repo.name));
             waiting.remove();
@@ -243,6 +244,56 @@ export function initTerminal(page) {
             githubDown(block);
             return undefined;
         }
+    }
+
+    /* ---------- Ask ---------- */
+
+    function answers(found, block) {
+        if (!found.length) print('Nothing of mine matches that. Try other words, or ls.', 'dim', block);
+        for (const { name, about } of found) {
+            row([name], `open ${name}`, 'repo found', block);
+            if (about) print(about, 'dim', block);
+        }
+    }
+
+    async function meaning(question, block) {
+        const waiting = print('Loading the model…', 'dim', block);
+        try {
+            const found = await searchMeaning(question, (text) => { waiting.textContent = text; });
+            waiting.textContent = 'Closest in meaning:';
+            answers(found, block);
+        } catch (error) {
+            console.warn('Meaning search unavailable:', error);
+            waiting.textContent = "The model didn't load. Word matching still works.";
+            waiting.className = 'error';
+        }
+        log.scrollTop = log.scrollHeight;
+    }
+
+    async function findProjects(args) {
+        const question = args.join(' ').slice(0, 200);
+        if (!question) {
+            print('Ask about my work, like: ask anything that runs on a phone?');
+            return ['ask maps', 'ask phone apps', 'ask chess'];
+        }
+        const block = add(document.createElement('div'));
+        if (modelReady()) {
+            await meaning(question, block);
+        } else {
+            try {
+                const found = await searchWords(question);
+                print('Projects that mention it:', 'dim', block);
+                answers(found, block);
+                const deeper = button('Search by meaning instead (loads about 30 MB once)', 'act', () => {
+                    deeper.remove();
+                    meaning(question, block);
+                });
+                add(deeper, block);
+            } catch {
+                githubDown(block);
+            }
+        }
+        return ['ls', 'hire'];
     }
 
     /* ---------- Tour ---------- */
@@ -335,6 +386,7 @@ export function initTerminal(page) {
         tour: command('one-minute walkthrough', () => visit(0)),
         ls: command('my repositories', list),
         open: command('read a project', read),
+        ask: command('search my projects', findProjects),
         about: command('who built this', () => {
             page.visit('about');
             print('Abhash Limbu, full stack developer and AI enthusiast.\nStarted learning to code without a PC or a laptop.');

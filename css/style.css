@@ -593,6 +593,9 @@ footer {
 .terminal-log .row.repo { grid-template-columns: minmax(0, 1fr) 11ch 13ch; }
 .terminal-log .row.repo span:not(:first-child) { color: var(--slate); }
 .terminal-log .row.repo span:last-child { text-align: right; }
+.terminal-log .row.found { display: block; margin-top: 8px; }
+.terminal-log .row.found span:only-child { text-align: left; color: var(--holo); }
+.terminal-log button.act { white-space: normal; text-align: left; }
 .terminal-log .act { display: inline-block; margin: 6px 10px 6px 0; padding: 4px 12px; border: 1px solid var(--holo); color: var(--holo); text-decoration: none; }
 .terminal-log .act:hover { background: color-mix(in srgb, var(--holo) 15%, transparent); }
 
