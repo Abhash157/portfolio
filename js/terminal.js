@@ -35,8 +35,11 @@ const TOUR = [
             const best = [...document.querySelectorAll('.skill')]
                 .sort((a, b) => b.dataset.level - a.dataset.level)
                 .slice(0, 3)
-                .map((skill) => `${skill.querySelector('span').textContent} (${skill.dataset.level}%)`);
-            return `My strongest: ${best.join(', ')}. Tap any skill to light up its ring.`;
+                .map((skill) => {
+                    const [name, count] = skill.querySelectorAll('span');
+                    return `${name.textContent} (${count.textContent})`;
+                });
+            return `Most used in my projects: ${best.join(', ')}. Tap a skill to see them.`;
         },
     },
     { id: 'projects', text: () => 'My main project is a chess app with a Stockfish opponent. I also built mysync, which syncs folders over your local network.', more: ['puzzle', 'open mysync'] },
@@ -516,7 +519,12 @@ export function initTerminal(page) {
         hello: hidden(() => commands.hi.run([])),
         hey: hidden(() => commands.hi.run([])),
         cv: hidden(() => {
-            print("There's no CV here yet, but I can draft an email asking for one.");
+            // The contact section's link is unhidden once cv.pdf is added
+            if (document.getElementById('cvLink').hidden) {
+                print("There's no CV here yet, but I can draft an email asking for one.");
+            } else {
+                link('Open my CV (PDF)', 'cv.pdf', add(document.createElement('div')));
+            }
             return ['hire'];
         }),
         resume: hidden(() => commands.cv.run([])),

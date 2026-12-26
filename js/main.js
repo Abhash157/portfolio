@@ -29,7 +29,13 @@ const caption = document.getElementById('caption');
 const progress = document.getElementById('progress');
 const terminal = document.getElementById('terminal');
 
-skills.forEach((skill) => skill.style.setProperty('--level', skill.dataset.level));
+// A skill's ring is lit by how many projects use it, next to the most used one
+const behind = skills.map((skill) => skill.dataset.projects.split(' '));
+const most = Math.max(...behind.map((list) => list.length));
+skills.forEach((skill, i) => {
+    skill.dataset.level = Math.round((behind[i].length / most) * 100);
+    skill.style.setProperty('--level', skill.dataset.level);
+});
 
 const visitor = visitorNow();
 document.getElementById('contact').dataset.caption = visitor.home
@@ -226,7 +232,7 @@ document.documentElement.addEventListener('pointerleave', () => hologram.pointer
 
 /* ---------- Skills and journey light up their part of the hologram ---------- */
 
-function linkToHologram(buttons, key) {
+function linkToHologram(buttons, key, onPin) {
     let pinned = -1;
     const mark = () => buttons.forEach((button, i) => {
         button.classList.toggle('on', i === pinned);
@@ -243,10 +249,22 @@ function linkToHologram(buttons, key) {
             pinned = pinned === i ? -1 : i;
             mark();
             restore();
+            onPin?.(pinned);
         });
     });
 }
-linkToHologram(skills, 'ring');
+linkToHologram(skills, 'ring', (i) => {
+    const proof = document.getElementById('proof');
+    proof.textContent = '';
+    for (const repo of behind[i] ?? []) {
+        const link = document.createElement('a');
+        link.textContent = repo;
+        link.href = `https://github.com/Abhash157/${repo}`;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        proof.append(link);
+    }
+});
 linkToHologram([...document.querySelectorAll('.journey button')], 'node');
 
 /* ---------- Project card tilts toward the pointer ---------- */

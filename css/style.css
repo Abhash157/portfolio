@@ -351,6 +351,10 @@ main, footer { position: relative; z-index: 2; transition: opacity 0.4s; }
 .skill:hover i::after, .skill:focus-visible i::after, .skill[aria-pressed='true'] i::after { background: var(--solar); box-shadow: 0 0 12px var(--solar); }
 .skill:hover span:nth-child(2), .skill[aria-pressed='true'] span { color: var(--solar); }
 
+.proof { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; font: 400 0.8rem var(--mono); }
+.proof a { padding: 1px 9px; border: 1px solid var(--line); }
+.proof a:hover { border-color: var(--holo); }
+
 /* ---------- Work ---------- */
 
 .work { display: block; }

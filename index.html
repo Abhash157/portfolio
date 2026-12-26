@@ -78,36 +78,37 @@
             </div>
         </section>
 
-        <section id="skills" class="stage" data-caption="One ring per skill. The lit arc is the level.">
+        <section id="skills" class="stage" data-caption="One ring per skill. The more projects use it, the more of it is lit.">
             <div class="column">
                 <h2>What I build with</h2>
-                <p>Each ring in the hologram is one skill, from the centre out. Pick a skill to light up its ring.</p>
+                <p>Each ring in the hologram is one skill, from the centre out. Pick a skill to see the projects behind it.</p>
                 <div class="skill-groups">
                     <div>
                         <h3>Frontend</h3>
-                        <button type="button" class="skill" data-level="90" aria-pressed="false">
-                            <span>HTML5 and CSS3</span><span>90%</span><i></i>
+                        <button type="button" class="skill" data-projects="ChessWeb portfolio bato ParticleSystem Parallax Waterfall 3dcylinder Giveaway Calculator coup one-step-nav Hackathon" aria-pressed="false">
+                            <span>HTML5 and CSS3</span><span>12 projects</span><i></i>
                         </button>
-                        <button type="button" class="skill" data-level="85" aria-pressed="false">
-                            <span>JavaScript</span><span>85%</span><i></i>
+                        <button type="button" class="skill" data-projects="mysync ChessWeb portfolio bato marketplace multiplayer_game TicTacToe ParticleSystem coup light-fight rock-paper-scissors Calculator" aria-pressed="false">
+                            <span>JavaScript</span><span>12 projects</span><i></i>
                         </button>
-                        <button type="button" class="skill" data-level="80" aria-pressed="false">
-                            <span>React</span><span>80%</span><i></i>
+                        <button type="button" class="skill" data-projects="marketplace western-computer-next multitrade aesthera interactive-background expo-app Mobile-app project-i" aria-pressed="false">
+                            <span>React</span><span>8 projects</span><i></i>
                         </button>
                     </div>
                     <div>
                         <h3>Backend</h3>
-                        <button type="button" class="skill" data-level="85" aria-pressed="false">
-                            <span>Node.js</span><span>85%</span><i></i>
+                        <button type="button" class="skill" data-projects="mysync ChessWeb bato marketplace multiplayer_game TicTacToe" aria-pressed="false">
+                            <span>Node.js</span><span>6 projects</span><i></i>
                         </button>
-                        <button type="button" class="skill" data-level="80" aria-pressed="false">
-                            <span>Python</span><span>80%</span><i></i>
+                        <button type="button" class="skill" data-projects="Agent stt databot Movie-Recommender" aria-pressed="false">
+                            <span>Python</span><span>4 projects</span><i></i>
                         </button>
-                        <button type="button" class="skill" data-level="75" aria-pressed="false">
-                            <span>Databases</span><span>75%</span><i></i>
+                        <button type="button" class="skill" data-projects="bato marketplace multitrade" aria-pressed="false">
+                            <span>Databases</span><span>3 projects</span><i></i>
                         </button>
                     </div>
                 </div>
+                <p class="proof" id="proof" aria-live="polite"></p>
             </div>
         </section>
 
@@ -212,6 +213,8 @@
                 <p class="elsewhere">
                     <a href="https://github.com/Abhash157" target="_blank" rel="noopener">GitHub</a>
                     <a href="https://www.linkedin.com/in/abhash-limbu-a33872281/" target="_blank" rel="noopener">LinkedIn</a>
+                    <!-- Add cv.pdf beside this file, then remove "hidden" -->
+                    <a id="cvLink" href="cv.pdf" target="_blank" rel="noopener" hidden>CV (PDF)</a>
                 </p>
                 <p class="local-time" id="localTime"></p>
                 <form class="glass" id="contactForm">
