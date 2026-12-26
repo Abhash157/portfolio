@@ -58,7 +58,7 @@ function main() {
         const said = issues.map(({ number, title, author }) => {
             // Already played by a run that stopped before closing the issue
             if (game.seen.includes(number)) return { number, reply: null };
-            const turn = play(game, { title, by: author.login, issue: number }, owner);
+            const turn = play(game, { title, by: author?.login ?? 'ghost', issue: number }, owner);
             game = { ...turn.game, seen: [...turn.game.seen, number].slice(-200) };
             return { number, reply: turn.reply };
         });
