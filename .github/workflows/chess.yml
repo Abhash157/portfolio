@@ -1,0 +1,28 @@
+name: Chess move
+
+# Plays the moves people send as issues titled "chess: e2e4"
+
+on:
+  issues:
+    types: [opened, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: chess
+
+jobs:
+  move:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.issue.title, 'chess:')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/chess.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}

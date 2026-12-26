@@ -1,5 +1,5 @@
 // The finish of the Opera Game as a puzzle: the visitor plays Morphy's last two moves
-import { createBoard } from './board.js';
+import { addSquares, createBoard } from './board.js';
 
 const PLAYED = 30; // half-moves already on the board: White to move, mate in two
 const LINE = [
@@ -26,22 +26,7 @@ export function createPuzzle(root, { onSolved }) {
     const later = (ms, run) => timers.push(setTimeout(run, ms));
     const square = (name) => holder.querySelector(`[data-square="${name}"]`);
 
-    // 64 squares to tap, under the pieces
-    for (let rank = 8; rank >= 1; rank--) {
-        [...'abcdefgh'].forEach((file, x) => {
-            const cell = document.createElement('button');
-            cell.type = 'button';
-            cell.className = 'square';
-            cell.tabIndex = -1; // keyboard players type their moves in the terminal
-            cell.dataset.square = file + rank;
-            cell.setAttribute('aria-label', file + rank);
-            if (rank === 1) cell.dataset.file = file;
-            if (file === 'a') cell.dataset.rank = rank;
-            cell.style.left = `${x * 12.5}%`;
-            cell.style.top = `${(8 - rank) * 12.5}%`;
-            holder.append(cell);
-        });
-    }
+    addSquares(holder);
 
     function pick(name) {
         if (picked) square(picked).classList.remove('picked');

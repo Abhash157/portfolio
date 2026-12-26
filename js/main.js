@@ -7,6 +7,7 @@ import { composeUrls } from './mail.js';
 import { greetingFrom } from './greeting.js';
 import { visitorNow, nepalClock } from './places.js';
 import { initSync } from './sync.js';
+import { initVersus } from './versus.js';
 
 const THEMES = {
     ice: ['#6fd6ff', '#ffb547'],
@@ -325,7 +326,7 @@ setInterval(showLocalTime, 30000);
 const goTo = (id) => document.getElementById(id).scrollIntoView();
 let touch = null;
 addEventListener('touchstart', (e) => {
-    const blocked = e.target.closest('input, textarea, .terminal, .puzzle, .skyline, .sync');
+    const blocked = e.target.closest('input, textarea, .terminal, .puzzle, .skyline, .sync, .versus');
     touch = !blocked && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
 }, { passive: true });
 addEventListener('touchend', (e) => {
@@ -445,6 +446,7 @@ onScroll();
 const greeting = greetingFrom(location.search);
 if (greeting) greet(greeting);
 initLive();
+initVersus(document.getElementById('versus'));
 initSync(document.getElementById('sync'), {
     // Where the hologram is on screen, for files to pass through
     hologramCentre: () => {

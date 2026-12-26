@@ -1,4 +1,5 @@
 // A holographic chess board replaying Morphy's "Opera Game" (Paris, 1858)
+import { name as squareName } from './rules.js';
 
 // from-square, to-square, then how a scoresheet writes it
 const GAME = `e2e4 e4|e7e5 e5|g1f3 Nf3|d7d6 d6|d2d4 d4|c8g4 Bg4|d4e5 dxe5|g4f3 Bxf3|d1f3 Qxf3|d6e5 dxe5|
@@ -12,7 +13,27 @@ const BACK_RANK = 'rnbqkbnr';
 
 const at = (square) => ({ file: square.charCodeAt(0) - 97, rank: 8 - Number(square[1]) });
 
-// Pieces on a board element: used by the replay on the project card and by the puzzle
+// 64 squares to tap, under the pieces
+export function addSquares(holder) {
+    for (let rank = 8; rank >= 1; rank--) {
+        [...'abcdefgh'].forEach((file, x) => {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = 'square';
+            cell.tabIndex = -1; // keyboard players have another way to name a move
+            cell.dataset.square = file + rank;
+            cell.setAttribute('aria-label', file + rank);
+            if (rank === 1) cell.dataset.file = file;
+            if (file === 'a') cell.dataset.rank = rank;
+            cell.style.left = `${x * 12.5}%`;
+            cell.style.top = `${(8 - rank) * 12.5}%`;
+            holder.append(cell);
+        });
+    }
+}
+
+// Pieces on a board element: used by the replay on the project card, the puzzle
+// and the shared game
 export function createBoard(root) {
     let pieces = new Map(); // square name -> element
 
@@ -33,9 +54,21 @@ export function createBoard(root) {
         pieces.set(square, piece);
     }
 
-    function setUp() {
+    function clear() {
         root.querySelectorAll('.piece').forEach((piece) => piece.remove());
         pieces = new Map();
+    }
+
+    // Any position, as 64 squares from a1 holding FEN letters or null
+    function show(squares) {
+        clear();
+        squares.forEach((letter, i) => {
+            if (letter) add(squareName(i), letter.toLowerCase(), letter === letter.toUpperCase() ? 'white' : 'black');
+        });
+    }
+
+    function setUp() {
+        clear();
         [...'abcdefgh'].forEach((file, i) => {
             add(`${file}8`, BACK_RANK[i], 'black');
             add(`${file}7`, 'p', 'black');
@@ -68,7 +101,7 @@ export function createBoard(root) {
         return notation;
     }
 
-    return { setUp, move, play, pieceAt: (square) => pieces.get(square) };
+    return { setUp, show, move, play, pieceAt: (square) => pieces.get(square) };
 }
 
 export function initBoard(root, moveLabel, { reducedMotion }) {

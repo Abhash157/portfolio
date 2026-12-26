@@ -40,6 +40,14 @@ export const getReadme = (name) => cached(`limbu:readme:${name}`, async () => {
 
 export const getContributions = () => cached('limbu:contributions', () => json(`${DATA}/contributions.json`));
 
+// The shared chess game, always fetched fresh. null until the first move is played
+export const getGame = async () => {
+    const response = await fetch(`${DATA}/game.json`, { cache: 'no-cache' });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`${response.status} from raw.githubusercontent.com`);
+    return response.json();
+};
+
 // Every shown repository with the start of its README
 export const getReadmes = () => cached('limbu:corpus', () => json(`${DATA}/readmes.json`));
 
