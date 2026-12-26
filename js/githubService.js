@@ -1,5 +1,6 @@
 const USER = 'Abhash157';
-const CONTRIBUTIONS_URL = `https://vercel-server-henna.vercel.app/api/github-contributions?username=${USER}`;
+// Files the workflows generate; see scripts/
+const DATA = `https://raw.githubusercontent.com/${USER}/portfolio/data`;
 const HOUR = 3600000;
 
 // Cached in the visitor's browser so reloads don't use up GitHub's rate limit
@@ -37,12 +38,10 @@ export const getReadme = (name) => cached(`limbu:readme:${name}`, async () => {
     return (await response.text()).slice(0, 12000);
 });
 
-export const getContributions = () => cached('limbu:contributions', async () => {
-    const result = await json(CONTRIBUTIONS_URL);
-    const calendar = result?.data?.user?.contributionsCollection?.contributionCalendar;
-    if (!calendar) throw new Error('No contribution calendar in the response');
-    return calendar;
-});
+export const getContributions = () => cached('limbu:contributions', () => json(`${DATA}/contributions.json`));
+
+// Every shown repository with the start of its README
+export const getReadmes = () => cached('limbu:corpus', () => json(`${DATA}/readmes.json`));
 
 export function timeAgo(date) {
     const days = Math.floor((Date.now() - new Date(date)) / 86400000);

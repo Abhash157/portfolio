@@ -1,0 +1,33 @@
+name: Site data
+
+# Refreshes the contribution graph and the READMEs the site searches.
+# Results go to the `data` branch, so no token of yours is needed or stored.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/site-data.yml
+      - scripts/**
+      - js/projects.js
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site-data
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build-data.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
