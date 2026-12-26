@@ -429,6 +429,31 @@ main, footer { position: relative; z-index: 2; transition: opacity 0.4s; }
 .feature-body .actions { margin-top: 24px; }
 .feature-body .btn { padding: 0 20px; }
 
+/* ---------- The mysync demonstration ---------- */
+
+.sync { display: grid; grid-template-columns: 1fr 1.15fr; width: min(860px, 66vw); margin-top: 40px; scroll-margin-top: 90px; }
+.sync-about { padding: 30px; }
+.sync-about h3 { font-size: 2.3rem; font-stretch: 122%; font-weight: 700; }
+.sync-about p { margin-top: 10px; color: var(--slate); }
+.sync-about .btn { padding: 0 20px; }
+.sync-demo { display: flex; flex-direction: column; gap: 14px; padding: 26px; background: rgba(3, 8, 19, 0.55); }
+.sync-status { min-height: 3.4em; font-size: 0.92rem; }
+.devices { display: flex; gap: 14px; }
+.device { flex: 1; min-width: 0; padding: 12px; border: 1px solid var(--line); transition: border-color 0.2s, background 0.2s; }
+.device.over { border-color: var(--solar); background: color-mix(in srgb, var(--solar) 10%, transparent); }
+.device h4 { margin-bottom: 8px; color: var(--holo); font: 500 0.9rem var(--display); }
+.device ul { list-style: none; min-height: 150px; font: 400 0.82rem/1.5 var(--mono); }
+.device li button { width: 100%; padding: 4px 6px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: grab; }
+.device li button:hover { background: color-mix(in srgb, var(--holo) 13%, transparent); }
+.device li button.fresh { animation: arrive 1.6s ease-out; }
+.device .empty { padding: 4px 6px; color: var(--slate); }
+@keyframes arrive { from { background: color-mix(in srgb, var(--solar) 55%, transparent); } }
+.sync-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.sync-buttons button { padding: 5px 14px; border: 1px solid color-mix(in srgb, var(--holo) 45%, transparent); font-size: 0.9rem; }
+.sync-buttons button:hover { border-color: var(--holo); background: color-mix(in srgb, var(--holo) 13%, transparent); }
+.sync-note { color: var(--slate); font-size: 0.8rem; }
+.stream { position: fixed; inset: 0; z-index: 35; width: 100%; height: 100%; pointer-events: none; }
+
 .block { margin-top: 84px; }
 .block > h3 { font-size: clamp(1.4rem, 2.2vw, 1.9rem); margin-bottom: 20px; }
 
@@ -619,13 +644,14 @@ footer {
     .stage { align-items: flex-start; padding-top: 43svh; padding-bottom: 110px; }
     .column, #hero .column { width: 100%; max-width: 640px; }
     .flip .column { margin: 0 auto 0 0; }
-    .work .feature { width: 100%; max-width: 640px; }
+    .work .feature, .work .sync { width: 100%; max-width: 640px; }
     .caption { display: none; }
 }
 
 @media (max-width: 1100px) {
     .feature { grid-template-columns: 1fr; width: min(520px, 62vw); }
     .feature-media { min-height: 330px; }
+    .sync { grid-template-columns: 1fr; width: min(520px, 62vw); }
 }
 
 @media (max-width: 780px) {
@@ -644,7 +670,7 @@ footer {
     .term-toggle kbd { display: none; }
     .progress { bottom: auto; top: 63px; }
     h1 { font-size: clamp(2.7rem, 14.5vw, 5rem); }
-    .feature { width: 100%; }
+    .feature, .sync { width: 100%; }
     .repos a { grid-template-columns: 1fr auto; gap: 4px 16px; }
     .repos a span:nth-of-type(1) { grid-column: 1 / -1; }
     .repos a span:nth-of-type(1):empty { display: none; }
@@ -659,6 +685,7 @@ footer {
 
 @media (max-width: 480px) {
     .skill-groups, #contactForm { grid-template-columns: 1fr; gap: 16px; }
+    .sync-about, .sync-demo { padding: 20px; }
     #contactForm { padding: 22px; }
     .terminal-input label { font-size: 0.75rem; }
 }

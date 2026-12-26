@@ -3,7 +3,7 @@
 import { getRepos, getContributions, timeAgo } from './githubService.js';
 
 // Already featured above, or not work worth showing off
-const NOT_LISTED = new Set(['portfolio', 'chessweb', 'test', 'abhash157', 'abhash157.github.io']);
+const NOT_LISTED = new Set(['portfolio', 'chessweb', 'mysync']);
 const SWATCHES = ['var(--holo)', 'var(--solar)', '#b79bff', '#5dffc2', '#ff8aa0', '#7f95ad'];
 
 const byId = (id) => document.getElementById(id);

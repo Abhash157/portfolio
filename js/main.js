@@ -6,6 +6,7 @@ import { createPuzzle } from './puzzle.js';
 import { composeUrls } from './mail.js';
 import { greetingFrom } from './greeting.js';
 import { visitorNow, nepalClock } from './places.js';
+import { initSync } from './sync.js';
 
 const THEMES = {
     ice: ['#6fd6ff', '#ffb547'],
@@ -324,7 +325,7 @@ setInterval(showLocalTime, 30000);
 const goTo = (id) => document.getElementById(id).scrollIntoView();
 let touch = null;
 addEventListener('touchstart', (e) => {
-    const blocked = e.target.closest('input, textarea, .terminal, .puzzle, .skyline');
+    const blocked = e.target.closest('input, textarea, .terminal, .puzzle, .skyline, .sync');
     touch = !blocked && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
 }, { passive: true });
 addEventListener('touchend', (e) => {
@@ -444,4 +445,13 @@ onScroll();
 const greeting = greetingFrom(location.search);
 if (greeting) greet(greeting);
 initLive();
+initSync(document.getElementById('sync'), {
+    // Where the hologram is on screen, for files to pass through
+    hologramCentre: () => {
+        const { x, y } = hologram.ok ? hologram.now : placement(3);
+        return { x: (x * 0.5 + 0.5) * innerWidth, y: (0.5 - y * 0.5) * innerHeight };
+    },
+    pulse: () => hologram.ok && hologram.pulse(hologram.now.x, hologram.now.y),
+    reducedMotion,
+});
 initBoard(document.getElementById('board'), document.getElementById('boardMove'), { reducedMotion });
