@@ -169,7 +169,8 @@ export function initSync(root, { hologramCentre, pulse, reducedMotion }) {
         share(name);
     });
 
-    if (channel && !second) {
+    // Phones can't show two windows side by side
+    if (channel && !second && !matchMedia('(pointer: coarse)').matches) {
         openButton.hidden = false;
         openButton.addEventListener('click', () => {
             const width = Math.min(520, screen.availWidth / 2);
