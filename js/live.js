@@ -1,6 +1,7 @@
 // Everything on the page that comes from GitHub. Each part stays hidden
 // (or keeps its plain fallback link) if its request fails.
 import { getRepos, getContributions, timeAgo } from './githubService.js';
+import { describe, isShown } from './projects.js';
 
 // Already featured above, or not work worth showing off
 const NOT_LISTED = new Set(['portfolio', 'chessweb', 'mysync']);
@@ -17,7 +18,7 @@ function element(tag, text, parent) {
 
 export function initLive() {
     getRepos().then((repos) => {
-        const own = repos.filter((repo) => !repo.fork);
+        const own = repos.filter(isShown);
         showStatus(own[0]);
         showRepos(own);
         showLanguages(own);
@@ -44,7 +45,7 @@ function showRepos(repos) {
         const link = element('a', null, element('li', null, list));
         link.href = repo.url;
         element('strong', repo.name, link);
-        element('span', repo.description ?? '', link);
+        element('span', describe(repo), link);
         element('span', repo.language, link);
         element('span', timeAgo(repo.pushed), link);
     }
