@@ -234,6 +234,8 @@ main, footer { position: relative; z-index: 2; transition: opacity 0.4s; }
 .column > p { color: var(--slate); max-width: 58ch; }
 
 #hero .column { width: min(720px, 52vw); }
+/* Shown when the link names the visitor */
+.greeting { margin-bottom: 14px; color: var(--solar) !important; font: 500 1.15rem var(--display); font-stretch: 112%; }
 .role { margin-top: 26px; font: 400 clamp(1.15rem, 1.7vw, 1.5rem)/1.4 var(--display); font-stretch: 112%; color: var(--white) !important; }
 .lede { margin-top: 10px; max-width: 46ch !important; }
 

@@ -4,6 +4,7 @@ import { initLive } from './live.js';
 import { initBoard } from './board.js';
 import { createPuzzle } from './puzzle.js';
 import { composeUrls } from './mail.js';
+import { greetingFrom } from './greeting.js';
 
 const THEMES = {
     ice: ['#6fd6ff', '#ffb547'],
@@ -53,8 +54,9 @@ function endProjection() {
 
 // The part of the screen the terminal leaves free: beside it, or above it
 function freeArea() {
-    const panel = terminal.getBoundingClientRect();
     const top = document.querySelector('.topbar').offsetHeight;
+    if (terminal.hidden) return { left: 0, right: innerWidth, top, bottom: innerHeight };
+    const panel = terminal.getBoundingClientRect();
     const beside = { left: 0, right: panel.left, top, bottom: innerHeight };
     const above = { left: 0, right: innerWidth, top, bottom: panel.top };
     const size = (a) => Math.max(0, a.right - a.left) * Math.max(0, a.bottom - a.top);
@@ -394,7 +396,37 @@ function decode(node, delay) {
 }
 if (!reducedMotion) document.querySelectorAll('[data-decode]').forEach((node, i) => decode(node, i * 250));
 
+/* ---------- A link can greet its reader ---------- */
+
+function greet(greeting) {
+    const line = document.getElementById('greeting');
+    line.textContent = `${greeting}. Thanks for looking.`;
+    line.hidden = false;
+    if (reducedMotion || !hologram.ok) return;
+
+    // Spell it across the whole screen first, once the display font has arrived
+    document.fonts.load('700 140px Saira').finally(() => setTimeout(() => {
+        // The visitor may already be busy elsewhere
+        if (projection || !terminal.hidden || scrollY > 40) return;
+        say(greeting);
+        caption.textContent = 'Click or scroll to carry on';
+        const mine = projection;
+        const events = ['pointerdown', 'keydown'];
+        const done = () => {
+            clearTimeout(timer);
+            events.forEach((type) => removeEventListener(type, done));
+            if (projection !== mine) return;
+            endProjection();
+            onScroll();
+        };
+        const timer = setTimeout(done, 5000);
+        events.forEach((type) => addEventListener(type, done));
+    }, 500));
+}
+
 document.getElementById('year').textContent = new Date().getFullYear();
 onScroll();
+const greeting = greetingFrom(location.search);
+if (greeting) greet(greeting);
 initLive();
 initBoard(document.getElementById('board'), document.getElementById('boardMove'), { reducedMotion });
